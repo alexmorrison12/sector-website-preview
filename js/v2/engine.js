@@ -12,7 +12,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { VFOV, FLOOR } from './choreo.js';
 import { cssColor } from '../util.js';
 import { Drive, lights, ambient, drawScreen, loadLayout, LEDS, SW, SH } from './dash.js';
-import { strips, floorMaterial } from './light.js';
+import { strips, floorMaterial, darkGloss } from './light.js';
 
 const SWAP = 438.5; // between the left and right module positions
 export const DOCK = 54; // a module goes in from the side this much too high, then drops to lock
@@ -47,10 +47,10 @@ export function rest({ yaw, pitch, fit, high = .62, shift = [0, 0], target = [0,
   };
 }
 
-export function createEngine({ model, studio, outline, accent = '#ffa23a', driver = '', caps = 'stealth', onlite = () => {}, onknob = () => {} }) {
+export function createEngine({ model, studio, front, outline, accent = '#ffa23a', driver = '', caps = 'stealth', onlite = () => {}, onknob = () => {} }) {
   let renderer, scene, camera, floor, ins, ins2, line, fill, cables, scr, scrTex, mat, matTex, loaded = false, stopped = false;
   let ratio = 1, phone = false, lastT = 0, slow = 0, crawl = 0, busy = 0, beat = 0, maxW = 2, maxH = 2;
-  const U = strips(), drain = U.uDrain, HOT = 1.7; // HOT: the diffusers are bright enough to read as a light, not as paint
+  const U = strips(), drain = U.uDrain, HOT = 1.7, BRIGHT = .75, gloss = { uGloss: { value: 1.8 }, uPano: { value: null }, uEnv: { value: 1 } }; // uGloss: how strong the shine on the front is. BRIGHT: the dimmer for all studio lights. HOT: the diffusers are bright enough to read as a light, not as paint
   const parts = {}, glowMats = { left: [], right: [] }, amb = { left: [0, 0, 0], right: [0, 0, 0] }, keyMats = new Set(), lit = [], glow = new THREE.Color(), views = new Set(), led = { left: new Float32Array(LEDS * 3), right: new Float32Array(LEDS * 3) };
   const keys = [], knobs = [], screens = [], ray = new THREE.Raycaster(), touch = new WeakMap(), slots = { left: {}, right: {} }, wbReal = [], wbMask = [];
 
@@ -163,9 +163,9 @@ export function createEngine({ model, studio, outline, accent = '#ffa23a', drive
     if (line) { line.position.copy(V(...pos.wheelbase).divideScalar(1000)); showWheelbase(...ps.wb); cables.visible = !!ps.cables; cables.material.color.copy(cables.material.userData.full).multiplyScalar(ps.wb[0]); }
     const A = U.uA.value; ['left', 'right', 'matrix'].forEach((k, i) => { const o = pos[k]; A[i].set((i ? .2193 : -.2193) + o[0] / 1000, (-62.5 + o[2] - FLOOR) / 1000, -(.0273 + o[1] / 1000), see(k) ? 1 : 0); });
     ['capL', 'capR'].forEach((k, i) => { const o = pos[k]; U.uE.value[i].set((i ? .373 : -.373) + o[0] / 1000, (-61 + o[2] - FLOOR) / 1000, -(.0213 + o[1] / 1000), see(k) ? 1 : 0); });
-    ins.intensity = 3.2 * ps.inspect;
+    ins.intensity = 3.2 * ps.inspect; gloss.uEnv.value = BRIGHT * (ps.env ?? 1);
     ins2.intensity = 2 * ps.inspect;
-    floor.material.uniforms.uBase.value.set(...v.base); floor.material.uniforms.uSpot.value = (v.base[0] > .06 ? .5 : 1) * (ps.env ?? 1); scene.environmentIntensity = ps.env ?? 1; /* turns the studio lights down */ const power = ps.power ?? 1; for (const [q, full] of lit) q.emissiveIntensity = full * power; U.uPow.value = power;
+    floor.material.uniforms.uBase.value.set(...v.base); floor.material.uniforms.uSpot.value = (v.base[0] > .06 ? .5 : 1) * BRIGHT * (ps.env ?? 1); scene.environmentIntensity = BRIGHT * (ps.env ?? 1); /* turns the studio lights down */ const power = ps.power ?? 1; for (const [q, full] of lit) q.emissiveIntensity = full * power; U.uPow.value = power;
     for (const k of keys) if (k.label) { k.label.color.setRGB(1, 1, 1).lerp(glow, .85 * power); k.label.emissive.copy(glow); k.label.emissiveIntensity = (.8 + k.flash * 1.4) * power; } // the keys are backlit in the ambient color, and flash when pressed
     const own = [glow.r, glow.g, glow.b], state = { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, G = U.uG.value;
     const bars = state.alert?.mode === 'fuel' ? clamp(state.alert.laps / 6, 0, 1) * LEDS * 2 : LEDS * 2; // LEDs still lit, counted from the left
@@ -242,7 +242,7 @@ export function createEngine({ model, studio, outline, accent = '#ffa23a', drive
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
       const dpr = devicePixelRatio || 1; phone = Math.min(screen.width, screen.height) < 600; ratio = phone ? Math.min(dpr, 2) : clamp(dpr, 1.5, 2.25);
       renderer.setPixelRatio(ratio); renderer.setSize(maxW, maxH, false); renderer.toneMapping = THREE.NeutralToneMapping; renderer.setClearColor(0, 0); renderer.domElement.addEventListener('webglcontextlost', () => this.lite());
-      scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(VFOV * 180 / Math.PI, 1, .4, 14); scene.environment = await loadStudio();
+      scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(VFOV * 180 / Math.PI, 1, .4, 14); scene.environment = await loadStudio(); gloss.uPano.value = await new THREE.TextureLoader().loadAsync(front); Object.assign(gloss.uPano.value, { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter });
       ins = new THREE.DirectionalLight(0xffffff, 0); ins.position.copy(V(-.9, -.9, .75)); ins2 = new THREE.DirectionalLight(0xffffff, 0); ins2.position.copy(V(.1, -.5, 1.1)); scene.add(ins, ins2); makeFloor();
       const [g, ol] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(model), fetch(outline).then(r => r.json()), Promise.all([...views].map(v => loadLayout(v.dash.layout))),
         Promise.race([Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 40px "Mona Sans"`))), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
@@ -260,7 +260,7 @@ export function createEngine({ model, studio, outline, accent = '#ffa23a', drive
           if (/^Screen_DDU/.test(m.name)) { m.emissiveIntensity = 1.3; m.emissiveMap = scrTex; }
           if (/^Dot_matrix/.test(m.name)) { m.emissiveIntensity = 1.3; m.emissiveMap = matTex; }
           if (/^(Screen_DDU|Dot_matrix)/.test(m.name)) lit.push([m, m.emissiveIntensity]);
-          if (/^Gloss_black_front/.test(m.name)) { m.dithering = true; m.roughness = m.clearcoatRoughness = 0; } // a true mirror, like the end caps
+          if (/^Gloss_black_front/.test(m.name)) { m.dithering = true; darkGloss(m, gloss); }
           if (/^Key_plastic/.test(m.name)) { keyMats.add(m); m.userData.base = m.color.clone(); }
           if (/^(SECTOR_decal|Screw_decal)/.test(m.name)) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; }
           if (/^SECTOR_decal/.test(m.name)) m.onBeforeCompile = h => { // keeps the letters' weight: the lit letters are brighter than white, so their soft edges read as white too

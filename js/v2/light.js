@@ -36,3 +36,19 @@ export function floorMaterial(U) {
         gl_FragColor.rgb += uBase + (hash(gl_FragCoord.xy)-.5)/255.; }`,
   });
 }
+
+// The gloss black front: pure black, and it reflects the Blender lights directly, at full sharpness, instead of through the softened reflection map.
+// The lights sit 2 m away, as in Blender, so the reflection also shifts across the width of the product.
+// g.uGloss: strength. g.uPano: the 360 picture, brightness only (front.webp). g.uEnv: the dimmer.
+export function darkGloss(m, g) {
+  m.color.setRGB(0, 0, 0); m.clearcoat = 0; m.specularIntensity = 0;
+  m.onBeforeCompile = h => { Object.assign(h.uniforms, { uPano: g.uPano, uGloss: g.uGloss, uEnv: g.uEnv });
+    h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vN;').replace('#include <project_vertex>', '#include <project_vertex>\nvP = (modelMatrix*vec4(transformed, 1.)).xyz; vN = mat3(modelMatrix)*objectNormal;');
+    h.fragmentShader = h.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP, vN; uniform sampler2D uPano; uniform float uGloss, uEnv;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      { vec3 N = normalize(vN), V = normalize(cameraPosition - vP), R = reflect(-V, N); float b = dot(vP, R); vec3 d = normalize(vP + R*(-b + sqrt(b*b - dot(vP, vP) + 4.)));
+        float F = .04 + .96*pow(1. - max(dot(N, V), 0.), 5.);
+        float l = texture2D(uPano, vec2(atan(d.z, d.x)/6.2831853 + .5, asin(clamp(d.y, -1., 1.))/3.14159265 + .5)).r;
+        totalEmissiveRadiance += vec3(.86, .93, 1.)*l*l*4.*F*uGloss*uEnv; }`); };
+  m.customProgramCacheKey = () => 'darkgloss';
+}
