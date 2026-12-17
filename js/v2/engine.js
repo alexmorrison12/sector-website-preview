@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { VFOV, FLOOR } from './choreo.js';
 import { cssColor } from '../util.js';
@@ -46,28 +47,18 @@ export function rest({ yaw, pitch, fit, high = .62, shift = [0, 0], target = [0,
   };
 }
 
-export function createEngine({ model, outline, accent = '#ffa23a', driver = '', caps = 'stealth', onlite = () => {}, onknob = () => {} }) {
+export function createEngine({ model, studio, outline, accent = '#ffa23a', driver = '', caps = 'stealth', onlite = () => {}, onknob = () => {} }) {
   let renderer, scene, camera, floor, ins, ins2, line, fill, cables, scr, scrTex, mat, matTex, loaded = false, stopped = false;
   let ratio = 1, phone = false, lastT = 0, slow = 0, crawl = 0, busy = 0, beat = 0, maxW = 2, maxH = 2;
   const U = strips(), drain = U.uDrain, HOT = 1.7; // HOT: the diffusers are bright enough to read as a light, not as paint
   const parts = {}, glowMats = { left: [], right: [] }, amb = { left: [0, 0, 0], right: [0, 0, 0] }, keyMats = new Set(), lit = [], glow = new THREE.Color(), views = new Set(), led = { left: new Float32Array(LEDS * 3), right: new Float32Array(LEDS * 3) };
   const keys = [], knobs = [], screens = [], ray = new THREE.Raycaster(), touch = new WeakMap(), slots = { left: {}, right: {} }, wbReal = [], wbMask = [];
 
-  // Studio lights as glowing cards, baked once into a reflection map. Same positions and brightness as the Blender scene.
-  function studio() {
-    const s = new THREE.Scene(); s.background = new THREE.Color(0.0055, 0.006, 0.0075);
-    const card = (loc, w, h, L, c = [1, 1, 1], to = [0, 0, 0]) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0] * L, c[1] * L, c[2] * L), side: THREE.DoubleSide, toneMapped: false }));
-      m.position.copy(V(...loc)); m.lookAt(V(...to)); s.add(m);
-    };
-    card([-1, .75, .62], .5, .9, 21, [.86, .91, 1]); card([1, .75, .62], .5, .9, 21, [.86, .91, 1]);
-    card([0, .12, 1.15], 1.5, .22, 14); card([-.75, -1.25, .75], .9, .5, 5); card([1.15, -1.7, .75], 1.5, .35, 9.7, [.9, .94, 1]);
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'), im = g.createImageData(128, 64);
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 128; x++) { const a = Math.sin(Math.PI * x / 127) ** 1.5 * Math.sin(Math.PI * y / 63) ** 2, i = (y * 128 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = a * 255; im.data[i + 3] = 255; }
-    g.putImageData(im, 0, 0);
-    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(1.8, .44), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(.77, .83, .9), side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }));
-    sheen.position.copy(V(.35, -1, .03)); s.add(sheen);
-    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0.01, 0.01, 10).texture; pm.dispose(); return t;
+  // The studio: every light in the Blender scene as one 360 picture (blender/top-light/lights.py). It stays fixed in the room,
+  // so reflections cross the product as it turns.
+  async function loadStudio() {
+    const pano = await new HDRLoader().loadAsync(studio), s = new THREE.Scene(); pano.mapping = THREE.EquirectangularReflectionMapping; s.background = pano;
+    const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0, 0.01, 10, { size: 512 }).texture; pm.dispose(); pano.dispose(); return t;
   }
   function makeFloor() {
     U.uFloor.value = FLOOR / 1000; floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), floorMaterial(U)); floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR / 1000; scene.add(floor);
@@ -110,7 +101,7 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
   }
   // Every shift light can be set on its own: each corner of the mesh knows which light it belongs to.
   function ledMaterial(src, side) {
-    const m = src.clone(); m.emissive.set(0); m.color.setRGB(.006, .006, .007);
+    const m = src.clone(); m.emissive.set(0); m.color.setRGB(.006, .006, .007); m.clearcoat = .2; m.specularIntensity = .3; /* unlit lights stay darker than the plate around them */
     m.onBeforeCompile = h => { h.uniforms.uLed = { value: led[side] };
       h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLed; varying float vLed;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLed = aLed;');
       h.fragmentShader = h.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vLed; uniform vec3 uLed[${LEDS}];`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += uLed[int(vLed + .5)] * 1.05;'); };
@@ -172,8 +163,10 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
     if (line) { line.position.copy(V(...pos.wheelbase).divideScalar(1000)); showWheelbase(...ps.wb); cables.visible = !!ps.cables; cables.material.color.copy(cables.material.userData.full).multiplyScalar(ps.wb[0]); }
     const A = U.uA.value; ['left', 'right', 'matrix'].forEach((k, i) => { const o = pos[k]; A[i].set((i ? .2193 : -.2193) + o[0] / 1000, (-62.5 + o[2] - FLOOR) / 1000, -(.0273 + o[1] / 1000), see(k) ? 1 : 0); });
     ['capL', 'capR'].forEach((k, i) => { const o = pos[k]; U.uE.value[i].set((i ? .373 : -.373) + o[0] / 1000, (-61 + o[2] - FLOOR) / 1000, -(.0213 + o[1] / 1000), see(k) ? 1 : 0); });
-    ins.intensity = 3.2 * ps.inspect; ins2.intensity = 2 * ps.inspect;
+    ins.intensity = 3.2 * ps.inspect;
+    ins2.intensity = 2 * ps.inspect;
     floor.material.uniforms.uBase.value.set(...v.base); floor.material.uniforms.uSpot.value = (v.base[0] > .06 ? .5 : 1) * (ps.env ?? 1); scene.environmentIntensity = ps.env ?? 1; /* turns the studio lights down */ const power = ps.power ?? 1; for (const [q, full] of lit) q.emissiveIntensity = full * power; U.uPow.value = power;
+    for (const k of keys) if (k.label) { k.label.color.setRGB(1, 1, 1).lerp(glow, .85 * power); k.label.emissive.copy(glow); k.label.emissiveIntensity = (.8 + k.flash * 1.4) * power; } // the keys are backlit in the ambient color, and flash when pressed
     const own = [glow.r, glow.g, glow.b], state = { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, G = U.uG.value;
     const bars = state.alert?.mode === 'fuel' ? clamp(state.alert.laps / 6, 0, 1) * LEDS * 2 : LEDS * 2; // LEDs still lit, counted from the left
     drain.value = bars >= LEDS * 2 ? 9 : bars <= 0 ? -9 : (bars <= LEDS ? -.3453 : .0933 - LEDS * .018) + bars * .018; v.ambFill = { left: clamp(bars / LEDS, 0, 1), right: clamp(bars / LEDS - 1, 0, 1) };
@@ -249,7 +242,7 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true });
       const dpr = devicePixelRatio || 1; phone = Math.min(screen.width, screen.height) < 600; ratio = phone ? Math.min(dpr, 2) : clamp(dpr, 1.5, 2.25);
       renderer.setPixelRatio(ratio); renderer.setSize(maxW, maxH, false); renderer.toneMapping = THREE.NeutralToneMapping; renderer.setClearColor(0, 0); renderer.domElement.addEventListener('webglcontextlost', () => this.lite());
-      scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(VFOV * 180 / Math.PI, 1, .4, 14); scene.environment = studio();
+      scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(VFOV * 180 / Math.PI, 1, .4, 14); scene.environment = await loadStudio();
       ins = new THREE.DirectionalLight(0xffffff, 0); ins.position.copy(V(-.9, -.9, .75)); ins2 = new THREE.DirectionalLight(0xffffff, 0); ins2.position.copy(V(.1, -.5, 1.1)); scene.add(ins, ins2); makeFloor();
       const [g, ol] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(model), fetch(outline).then(r => r.json()), Promise.all([...views].map(v => loadLayout(v.dash.layout))),
         Promise.race([Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 40px "Mona Sans"`))), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
@@ -267,6 +260,7 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
           if (/^Screen_DDU/.test(m.name)) { m.emissiveIntensity = 1.3; m.emissiveMap = scrTex; }
           if (/^Dot_matrix/.test(m.name)) { m.emissiveIntensity = 1.3; m.emissiveMap = matTex; }
           if (/^(Screen_DDU|Dot_matrix)/.test(m.name)) lit.push([m, m.emissiveIntensity]);
+          if (/^Gloss_black_front/.test(m.name)) { m.dithering = true; m.roughness = m.clearcoatRoughness = 0; } // a true mirror, like the end caps
           if (/^Key_plastic/.test(m.name)) { keyMats.add(m); m.userData.base = m.color.clone(); }
           if (/^(SECTOR_decal|Screw_decal)/.test(m.name)) { m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; }
           if (/^SECTOR_decal/.test(m.name)) m.onBeforeCompile = h => { // keeps the letters' weight: the lit letters are brighter than white, so their soft edges read as white too
@@ -292,7 +286,7 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
       if (loaded) {
         for (const d of new Set(on.map(v => v.dash))) d.step(dt);
         let moved = false; for (const v of on) if (v.step(dt)) v.dirty = true;
-        for (const k of keys) if (k.press || k.flash) { k.press = Math.max(0, k.press - dt * 5); k.flash = Math.max(0, k.flash - dt * 1.6); k.node.position.z = k.z - Math.sin(Math.min(1, k.press) * Math.PI) * .0035; if (k.label) { k.label.color.setRGB(1, 1, 1).lerp(glow, k.flash * .85); k.label.emissive.copy(glow); k.label.emissiveIntensity = k.flash * .8; } moved = true; }
+        for (const k of keys) if (k.press || k.flash) { k.press = Math.max(0, k.press - dt * 5); k.flash = Math.max(0, k.flash - dt * 1.6); k.node.position.z = k.z - Math.sin(Math.min(1, k.press) * Math.PI) * .0035; moved = true; }
         for (const k of knobs) if (Math.abs(k.to - k.turn) > .001) { k.turn += (k.to - k.turn) * Math.min(1, dt * 16); k.node.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -k.turn).multiply(k.q); moved = true; }
         if (moved || (!still && ++beat % (gap > 12 ? 2 : 4) === 0)) for (const v of on) v.dirty = true; // at rest the dash redraws 30 times a second
         // Eases the resolution down on devices that can't keep up, and falls back to pictures if even that is hopeless.

@@ -85,7 +85,7 @@ paintGlow();
 
 // ---------- the product, shared by every section ----------
 const A = p => new URL(`../../assets/v2/${p}`, import.meta.url).href;
-const engine = createEngine({ model: A('sector.glb'), outline: A('wheelbase-outline.json'), accent: build.glow, driver: build.driver, caps: build.caps, onlite: goLite, onknob });
+const engine = createEngine({ model: A('sector.glb'), studio: A('studio.hdr'), outline: A('wheelbase-outline.json'), accent: build.glow, driver: build.driver, caps: build.caps, onlite: goLite, onknob });
 const dash = new Dash(build.screen), shiftDash = new Dash('race'); // the RPM section always shows race data
 const mods = () => ({ left: build.left, right: build.right });
 // Tapping the screen moves on to the next layout, everywhere on the page.
