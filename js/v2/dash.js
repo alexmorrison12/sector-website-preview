@@ -35,6 +35,7 @@ export class Drive {
 // ---------- shift lights ----------
 // Colors are linear light. Each LED gets [r, g, b]; order counts from the outer edge of the dash to the middle.
 const GREEN = [.02, .638, .202], AMBER = [1, .527, .027], RED = [1, .044, .044], BLUE = [.045, .2, 1], CAR = [1, .28, .008], YELLOW = [1, .72, .01];
+const YELLOW_GLOW = [1, .56, .012]; // a touch warmer, because dim pure yellow on a dark floor looks green
 const fuelColor = laps => laps < 2 ? RED : laps < 4 ? AMBER : GREEN;
 const pulse = (t, calm) => calm ? 1 : .5 + .5 * Math.sin(t * 6); // about once a second, well under the rate that can trigger seizures
 export function lights(side, { drive, t, alert, calm }, out) {
@@ -59,7 +60,7 @@ export function ambient(side, { t, alert, calm }, own, out) {
   let c = own, v = 1;
   if (alert) {
     if (alert.mode === 'car') { c = CAR; v = side === 'left' ? .35 + .65 * pulse(t, calm) : 0; }
-    else if (alert.mode === 'yellow') { c = YELLOW; v = .25 + .75 * pulse(t, calm); }
+    else if (alert.mode === 'yellow') { c = YELLOW_GLOW; v = .25 + .75 * pulse(t, calm); }
     else if (alert.mode === 'blue') { c = BLUE; v = .3 + .7 * pulse(t - (side === 'left' ? 0 : .45), calm); }
     else { c = fuelColor(alert.laps); v = alert.laps < 2 ? .3 + .7 * pulse(t, calm) : 1; }
   }

@@ -11,6 +11,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { VFOV, FLOOR } from './choreo.js';
 import { cssColor } from '../util.js';
 import { Drive, lights, ambient, drawScreen, loadLayout, LEDS, SW, SH } from './dash.js';
+import { strips, floorMaterial, catchLight, createBloom, bloomCap, bloomLed } from './light.js';
 
 const SWAP = 438.5; // between the left and right module positions
 export const DOCK = 54; // a module goes in from the side this much too high, then drops to lock
@@ -48,6 +49,7 @@ export function rest({ yaw, pitch, fit, high = .62, shift = [0, 0], target = [0,
 export function createEngine({ model, outline, accent = '#ffa23a', driver = '', caps = 'stealth', onlite = () => {}, onknob = () => {} }) {
   let renderer, scene, camera, floor, ins, ins2, line, fill, cables, scr, scrTex, mat, matTex, loaded = false, stopped = false;
   let ratio = 1, phone = false, lastT = 0, slow = 0, crawl = 0, busy = 0, beat = 0, maxW = 2, maxH = 2;
+  const U = strips(), drain = U.uDrain, power1 = { value: 1 }, HOT = 2.6; let bloom = null; // HOT: the diffusers are bright enough to read as a light, not as paint
   const parts = {}, glowMats = { left: [], right: [] }, amb = { left: [0, 0, 0], right: [0, 0, 0] }, keyMats = new Set(), lit = [], glow = new THREE.Color(), views = new Set(), led = { left: new Float32Array(LEDS * 3), right: new Float32Array(LEDS * 3) };
   const keys = [], knobs = [], screens = [], ray = new THREE.Raycaster(), touch = new WeakMap(), slots = { left: {}, right: {} }, wbReal = [], wbMask = [];
 
@@ -67,28 +69,8 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
     sheen.position.copy(V(.35, -1, .03)); s.add(sheen);
     const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0.01, 0.01, 10).texture; pm.dispose(); return t;
   }
-  // The floor works out the glow of each light strip directly, so it costs almost nothing.
   function makeFloor() {
-    const mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      uniforms: { uDrain: drain, uG: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] }, uPow: { value: 1 }, uBase: { value: new THREE.Vector3() }, uSpot: { value: 1 }, uA: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] } },
-      vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `varying vec3 w; uniform vec3 uG[3]; uniform float uPow; uniform vec3 uBase; uniform float uSpot; uniform vec4 uA[3]; uniform float uDrain;
-        float strip(vec4 s){ float h = s.y, a2 = h*h + (w.z-s.z)*(w.z-s.z), a = sqrt(a2), x1 = w.x-s.x+.1175, x0 = w.x-clamp(uDrain, s.x-.1175, s.x+.1175);
-          float I = (x1/(a2+x1*x1) - x0/(a2+x0*x0))/(2.*a2) + (atan(x1/a)-atan(x0/a))/(2.*a2*a); return s.w*h*h*I; }
-        // Soft reflection of the strip in a satin floor: it stretches toward the viewer, as in the photo render.
-        float gloss(vec4 s, vec3 V, float j){ float on = clamp((uDrain - s.x + .1175) / .235, 0., 1.); if (s.w < .5 || on <= 0.) return 0.; float t = 0.; for (int i = 0; i < 8; i++) { vec3 L = vec3(s.x - .1175 + (float(i)+j)*on*.0294 - w.x, s.y, s.z - w.z); float d2 = dot(L,L); L /= sqrt(d2);
-            vec3 H = normalize(L+V); float c = H.y*H.y, a2 = .050, k = c*(a2-1.)+1.; t += on * a2/(k*k) * L.y*L.y / (d2 + .004) * (.35 + .65*pow(1.-max(dot(H,V),0.),3.)); }
-          return 2.25 * t; }
-        float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
-        void main(){ float r = length(w.xz); if (r > 1.35) discard; vec3 V = normalize(cameraPosition - w); float j = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715))));
-          vec3 e = uPow * (uG[0] * (strip(uA[0])*1.9 + gloss(uA[0],V,j)*.075) + uG[1] * (strip(uA[1])*1.9 + gloss(uA[1],V,j)*.075) + uG[2] * (strip(uA[2])*1.9 + gloss(uA[2],V,j)*.075));
-          float sp = 2.6 * uSpot * exp(-pow(r/.62, 2.)); gl_FragColor = vec4(.0159*(e + vec3(.8,.87,1.)*sp), 1. - smoothstep(.35,1.35,r));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          gl_FragColor.rgb += uBase + (hash(gl_FragCoord.xy)-.5)/255.; }`,
-    });
-    floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), mat); floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR / 1000; scene.add(floor);
+    U.uFloor.value = FLOOR / 1000; floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), floorMaterial(U)); floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR / 1000; scene.add(floor);
   }
   // The wheelbase is drawn twice: as a dashed outline with its hidden lines removed, and as the real part.
   function setupWheelbase(paths) {
@@ -123,7 +105,7 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
     const s = slots[side]; if (s[kind]) return s[kind];
     const src = parts[kind]; if ((kind === 'display') === (side === 'left')) return s[kind] = src;
     const n = src.clone(); n.userData.home = src.userData.home.clone(); n.userData.dx = side === 'left' ? -SWAP : SWAP;
-    n.traverse(o => { if (o.isMesh && /^RPM_LED/.test(o.material.name)) o.material = ledMaterial(o.material, side); }); lightSide(n, side); gather(n);
+    n.traverse(o => { if (o.isMesh && /^RPM_LED/.test(o.material.name)) o.material = ledMaterial(o.material, side); }); lightSide(n, side); setupBloom(n, side); gather(n);
     scene.add(n); return s[kind] = n;
   }
   // Every shift light can be set on its own: each corner of the mesh knows which light it belongs to.
@@ -141,7 +123,6 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
       o.geometry.setAttribute('aLed', new THREE.BufferAttribute(a, 1)); o.material = ledMaterial(o.material, side); });
   }
   // On low fuel the strips go out along their length, level with the last lit LED. `drain` is where the light ends, in meters.
-  const drain = { value: 9 };
   function drains(m) {
     m.onBeforeCompile = h => { h.uniforms.uDrain = drain;
       h.vertexShader = h.vertexShader.replace('#include <common>', '#include <common>\nvarying float vDx;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDx = (modelMatrix * vec4(position, 1.)).x;');
@@ -151,8 +132,16 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
   // The ambient strips on each side can show a different color.
   function lightSide(part, side) {
     part.traverse(o => { if (!o.isMesh || !/^(Cap_light|Ambient_diff)/.test(o.material.name)) return;
-      const name = o.material.name; let m = glowMats[side].find(q => q.name === name); if (!m) { m = o.material.clone(); m.name = name; m.emissiveIntensity = 1.25; m.color.setRGB(.02, .02, .02); glowMats[side].push(m); lit.push([m, 1.25]); drains(m); } o.material = m; });
+      const name = o.material.name; let m = glowMats[side].find(q => q.name === name); if (!m) { m = o.material.clone(); m.name = name; m.emissiveIntensity = HOT; m.color.setRGB(.02, .02, .02); glowMats[side].push(m); lit.push([m, HOT]); m.userData.bloom = bloomCap(m.emissive, drain, power1); drains(m); } o.material = m; });
   }
+  // Gives every light a twin that only the glow pass draws.
+  function setupBloom(part, side) {
+    const list = [], old = []; blockers(part); part.traverse(o => { if (o.userData.twin) old.push(o); else if (o.isMesh && /^(RPM_LED|Cap_light|Ambient_diff)/.test(o.material.name)) list.push(o); }); for (const o of old) o.removeFromParent();
+    for (const o of list) { const n = new THREE.Mesh(o.geometry, o.material.userData.bloom || (ledBloom[side] ||= bloomLed(led[side], LEDS, .3))); n.userData.twin = true; n.layers.set(1); o.add(n); }
+  }
+  const ledBloom = {};
+  // Only parts big enough to hide a light are drawn in the glow pass (layer 2).
+  const blockers = part => part.traverse(o => { if (!o.isMesh || o.userData.twin) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() > .03) o.layers.enable(2); });
   // Finds the parts of a module that can be touched.
   function gather(part) {
     part.traverse(o => {
@@ -189,13 +178,14 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
       n.position.copy(n.userData.home).sub(c).applyAxisAngle(UP, a).add(c).add(V(...pos[k]).divideScalar(1000)); }
     for (const s of ['left', 'right']) { const n = moduleFor(s, m[s]); n.visible = see(s); if (n.visible) put(n, pos[s]); }
     if (line) { line.position.copy(V(...pos.wheelbase).divideScalar(1000)); showWheelbase(...ps.wb); cables.visible = !!ps.cables; cables.material.color.copy(cables.material.userData.full).multiplyScalar(ps.wb[0]); }
-    const A = floor.material.uniforms.uA.value; ['left', 'right', 'matrix'].forEach((k, i) => { const o = pos[k]; A[i].set((i ? .2193 : -.2193) + o[0] / 1000, (-62.5 + o[2] - FLOOR) / 1000, -(.0273 + o[1] / 1000), see(k) ? 1 : 0); });
+    const A = U.uA.value; ['left', 'right', 'matrix'].forEach((k, i) => { const o = pos[k]; A[i].set((i ? .2193 : -.2193) + o[0] / 1000, (-62.5 + o[2] - FLOOR) / 1000, -(.0273 + o[1] / 1000), see(k) ? 1 : 0); });
+    ['capL', 'capR'].forEach((k, i) => { const o = pos[k]; U.uE.value[i].set((i ? .373 : -.373) + o[0] / 1000, (-61 + o[2] - FLOOR) / 1000, -(.0213 + o[1] / 1000), see(k) ? 1 : 0); });
     ins.intensity = 3.2 * ps.inspect; ins2.intensity = 2 * ps.inspect;
-    floor.material.uniforms.uBase.value.set(...v.base); floor.material.uniforms.uSpot.value = (v.base[0] > .06 ? .5 : 1) * (ps.env ?? 1); scene.environmentIntensity = ps.env ?? 1; /* turns the studio lights down */ const power = ps.power ?? 1; for (const [q, full] of lit) q.emissiveIntensity = full * power; floor.material.uniforms.uPow.value = power;
-    const own = [glow.r, glow.g, glow.b], state = { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, G = floor.material.uniforms.uG.value;
+    floor.material.uniforms.uBase.value.set(...v.base); floor.material.uniforms.uSpot.value = (v.base[0] > .06 ? .5 : 1) * (ps.env ?? 1); scene.environmentIntensity = ps.env ?? 1; /* turns the studio lights down */ const power = ps.power ?? 1; for (const [q, full] of lit) q.emissiveIntensity = full * power; U.uPow.value = power1.value = power;
+    const own = [glow.r, glow.g, glow.b], state = { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, G = U.uG.value;
     const bars = state.alert?.mode === 'fuel' ? clamp(state.alert.laps / 6, 0, 1) * LEDS * 2 : LEDS * 2; // LEDs still lit, counted from the left
     drain.value = bars >= LEDS * 2 ? 9 : bars <= 0 ? -9 : (bars <= LEDS ? -.3453 : .0933 - LEDS * .018) + bars * .018; v.ambFill = { left: clamp(bars / LEDS, 0, 1), right: clamp(bars / LEDS - 1, 0, 1) };
-    for (const s of ['left', 'right']) { const c = ambient(s, state, own, amb[s]); v.amb = amb; const cap = v.dash.capColor?.[s]; for (const m of glowMats[s]) m.emissive.setRGB(...(cap && /^Cap_light/.test(m.name) ? cap : c)); G[s === 'left' ? 0 : 1].setRGB(...c); } G[2].copy(G[1]);
+    for (const s of ['left', 'right']) { const c = ambient(s, state, own, amb[s]); v.amb = amb; const cap = v.dash.capColor?.[s]; for (const m of glowMats[s]) m.emissive.setRGB(...(cap && /^Cap_light/.test(m.name) ? cap : c)); G[s === 'left' ? 0 : 1].setRGB(...c); const f = cap || c, n = v.ambFill[s] > (s === 'left' ? 0 : .95) ? 1 : 0; U.uC.value[s === 'left' ? 0 : 1].setRGB(f[0] * n, f[1] * n, f[2] * n); } G[2].copy(G[1]);
     for (const s of ['left', 'right']) { lights(s, { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, v.dash.led[s]); for (let i = 0; i < LEDS * 3; i++) led[s][i] = v.dash.led[s][i] * power; }
   }
   function paintScreen(v) { // the screen repaints 30 times a second, or at once when another view needs it
@@ -205,6 +195,7 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
   function render(v, ps, w, h, out) {
     apply(v, ps); paintScreen(v);
     renderer.setViewport(0, 0, w, h); renderer.setScissor(0, 0, w, h); renderer.setScissorTest(true); renderer.render(scene, camera);
+    bloom?.(camera, w * ratio, h * ratio, renderer.domElement.width, renderer.domElement.height, [floor, line, cables]);
     const gl = renderer.domElement, pw = Math.round(w * ratio), ph = Math.round(h * ratio); if (out.canvas.width !== pw || out.canvas.height !== ph) { out.canvas.width = pw; out.canvas.height = ph; out.globalCompositeOperation = 'copy'; }
     out.drawImage(gl, 0, gl.height - ph, pw, ph, 0, 0, pw, ph);
   }
@@ -268,7 +259,7 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
       const dpr = devicePixelRatio || 1; phone = Math.min(screen.width, screen.height) < 600; ratio = phone ? Math.min(dpr, 2) : clamp(dpr, 1.5, 2.25);
       renderer.setPixelRatio(ratio); renderer.setSize(maxW, maxH, false); renderer.toneMapping = THREE.NeutralToneMapping; renderer.setClearColor(0, 0); renderer.domElement.addEventListener('webglcontextlost', () => this.lite());
       scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(VFOV * 180 / Math.PI, 1, .4, 14); scene.environment = studio();
-      ins = new THREE.DirectionalLight(0xffffff, 0); ins.position.copy(V(-.9, -.9, .75)); ins2 = new THREE.DirectionalLight(0xffffff, 0); ins2.position.copy(V(.1, -.5, 1.1)); scene.add(ins, ins2); makeFloor();
+      ins = new THREE.DirectionalLight(0xffffff, 0); ins.position.copy(V(-.9, -.9, .75)); ins2 = new THREE.DirectionalLight(0xffffff, 0); ins2.position.copy(V(.1, -.5, 1.1)); for (const l of [ins, ins2]) l.layers.enableAll(); scene.add(ins, ins2); makeFloor();
       const [g, ol] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(model), fetch(outline).then(r => r.json()), Promise.all([...views].map(v => loadLayout(v.dash.layout))),
         Promise.race([Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 40px "Mona Sans"`))), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
       if (stopped) return;
@@ -292,7 +283,10 @@ export function createEngine({ model, outline, accent = '#ffa23a', driver = '', 
           for (const t of [m.map, m.emissiveMap]) if (t && t !== scrTex && t !== matTex) { shrink(t); t.anisotropy = 16; t.needsUpdate = true; }
         }
       });
-      setupWheelbase(ol); setupLeds(parts.display, 'left'); setupLeds(parts.command, 'right'); setupLeds(parts.matrix, 'right'); for (const [k, s] of [['display', 'left'], ['capL', 'left'], ['command', 'right'], ['matrix', 'right'], ['capR', 'right']]) lightSide(parts[k], s); setupCables(); gather(parts.display); gather(parts.command); drawMatrix(0);
+      setupWheelbase(ol); setupLeds(parts.display, 'left'); setupLeds(parts.command, 'right'); setupLeds(parts.matrix, 'right'); for (const [k, s] of [['display', 'left'], ['capL', 'left'], ['command', 'right'], ['matrix', 'right'], ['capR', 'right']]) lightSide(parts[k], s); setupCables();
+      for (const [k, s] of [['display', 'left'], ['capL', 'left'], ['command', 'right'], ['matrix', 'right'], ['capR', 'right']]) setupBloom(parts[k], s);
+      const caught = new Set(); for (const n of Object.values(parts)) n.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial || caught.has(m) || /^(RPM_LED|Cap_light|Ambient_diff|Screen_DDU|Dot_matrix|SECTOR_decal|Screw_decal)/.test(m.name)) return; caught.add(m); catchLight(m, U); m.needsUpdate = true; });
+      blockers(parts.housing); bloom = createBloom(renderer, scene, phone); gather(parts.display); gather(parts.command); drawMatrix(0);
       this.glow(accent); this.caps(caps); for (const n of Object.values(parts)) n.visible = true;
       await renderer.compileAsync(scene, camera); if (stopped) return; loaded = true; all(() => {});
     },
