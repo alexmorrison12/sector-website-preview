@@ -339,7 +339,7 @@ function paintWash() {
   const k = darkAt(shiftP);
   for (const s of ['left', 'right']) {
     const c = shift.amb?.[s], el = washes[s]; if (!c || !k) { el.style.opacity = '0'; continue; }
-    const top = Math.max(...c, 0.001); el.style.backgroundColor = `color(srgb-linear ${c.map(v => (v / top).toFixed(3)).join(' ')})`; el.style.opacity = (k * Math.min(1, top) * shift.ambFill[s] * 0.13).toFixed(3);
+    const top = Math.max(...c, 0.001); el.style.backgroundColor = `color(srgb-linear ${c.map(v => (v / top).toFixed(3)).join(' ')})`; el.style.opacity = (k * Math.min(1, top) * shift.ambFill[s] * 0.26).toFixed(3);
   }
 }
 const shift = engine.view(shiftEl, { pose: shiftAt(() => shiftP), dash: shiftDash, mods: mods(), onkey, ondraw: paintWash });
