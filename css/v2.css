@@ -27,3 +27,5 @@
 @media (min-width: 900px) and (max-height: 720px) { .hero__title { font-size: clamp(2.5rem, 9.5vh, 4rem); } .hero__sub { color: var(--ink); } }
 /* the build line may need two lines on a phone, instead of cutting the name off */
 @media (max-width: 520px) { .reserve__build { height: auto; min-height: 48px; padding-block: 7px; border-radius: 24px; } .reserve__build [data-reserve-build] { white-space: normal; overflow: visible; line-height: 1.25; } }
+/* footer wordmark: a touch fainter */
+.foot__big { color: oklch(0.165 0.005 260); }
