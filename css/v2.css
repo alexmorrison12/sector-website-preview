@@ -1,0 +1,29 @@
+/* Additions for the version with the real Blender product. Loads after landing.css. */
+.view3d { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: pan-y; opacity: 0; transition: opacity 0.35s; }
+.is-live > .view3d { opacity: 1; }
+.poster { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; pointer-events: none; transition: opacity 0.5s 0.3s; }
+.is-live > .poster { opacity: 0; }
+.is-lite .view3d, .is-lite .build__hint { display: none; }
+/* one color per key */
+.swatch--caps span { background: var(--c); }
+
+/* ---------- lighting: RPM, then the room goes dark ---------- */
+.shift { height: 630vh; }
+.shift__readout { transition: opacity 0.5s var(--ease); }
+.shift__readout.is-off { opacity: 0; }
+.wash { position: absolute; top: 0; bottom: 0; width: 70%; opacity: 0; pointer-events: none; }
+.wash--left { left: 0; -webkit-mask-image: radial-gradient(ellipse 100% 85% at 0% 62%, #000, transparent 72%); mask-image: radial-gradient(ellipse 100% 85% at 0% 62%, #000, transparent 72%); }
+.wash--right { right: 0; -webkit-mask-image: radial-gradient(ellipse 100% 85% at 100% 62%, #000, transparent 72%); mask-image: radial-gradient(ellipse 100% 85% at 100% 62%, #000, transparent 72%); }
+.phase h2 { text-wrap: balance; }
+
+/* ---------- end caps ---------- */
+.caps { position: relative; height: 350vh; }
+/* the product picture fades into its card instead of ending at an edge */
+@media (min-width: 900px) { .tile--wide:not(.tile--photo) img { -webkit-mask-image: linear-gradient(to right, transparent, #000 22%); mask-image: linear-gradient(to right, transparent, #000 22%); } }
+/* short windows: a smaller readout, so it stays clear of the product */
+@media (min-width: 900px) and (max-height: 760px) { .shift__rpm { font-size: clamp(2.5rem, 8.5vh, 4rem); } .shift__bar { max-width: 280px; } }
+/* small phones and short windows: the opening text stays clear of the dash */
+@media (max-width: 820px) and (max-height: 740px) { .hero__title { font-size: 2rem; } .hero__sub { font-size: var(--t-small); } .hero__actions { flex-direction: row; flex-wrap: wrap; align-items: center; } }
+@media (min-width: 900px) and (max-height: 720px) { .hero__title { font-size: clamp(2.5rem, 9.5vh, 4rem); } .hero__sub { color: var(--ink); } }
+/* the build line may need two lines on a phone, instead of cutting the name off */
+@media (max-width: 520px) { .reserve__build { height: auto; min-height: 48px; padding-block: 7px; border-radius: 24px; } .reserve__build [data-reserve-build] { white-space: normal; overflow: visible; line-height: 1.25; } }

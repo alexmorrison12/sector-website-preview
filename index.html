@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sector: Modular Sim Racing Dash and Button Box</title>
+<meta name="description" content="Sector is a modular sim racing dash and button box that mounts to Simucube and Asetek wheelbases. Runs on SimHub, $1,299. Join the list.">
+<meta property="og:title" content="Sector: the modular sim racing dash for your wheelbase">
+<meta property="og:description" content="A touchscreen DDU and a control deck on one base, swappable either side. Join the Sector reservation list.">
+<meta name="theme-color" content="#0e0f11">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,75..125,200..900;1,75..125,200..900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.css">
+<link rel="stylesheet" href="css/landing.css">
+<link rel="stylesheet" href="css/v2.css">
+<meta name="robots" content="noindex">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<style>
+.shop { padding: clamp(48px, 8vh, 88px) 0 clamp(24px, 4vh, 48px); border-top: 1px solid var(--line); overflow: hidden; }
+.reel { --tile: clamp(132px, 13vw, 190px); position: relative; display: flex; width: max-content; touch-action: pan-y; cursor: grab; user-select: none; will-change: transform; } .reel.is-drag { cursor: grabbing; }
+.reel ul { list-style: none; margin: 0; padding: 0; display: flex; } .reel li { flex: none; width: var(--tile); height: calc(var(--tile) * 1.2); margin-right: 10px; border-radius: 10px; overflow: hidden; background: var(--bg-2); }
+.reel img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.05) brightness(.92); }
+.reel__pause { position: fixed; left: var(--gutter); top: 0; z-index: 3; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ink); color: var(--bg); font: inherit; font-size: .875rem; } .reel__pause:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
+.words { max-width: 30ch; margin: clamp(56px, 9vh, 96px) auto 0; padding: 0 var(--gutter); box-sizing: content-box; text-align: center; font-size: clamp(1.35rem, 2.1vw, 1.85rem); line-height: 1.32; font-weight: 520; } .words blockquote { margin: 0; text-wrap: balance; } .words figcaption { margin-top: 18px; font-size: 1rem; font-weight: 400; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" data-nav>
+  <a class="brand" href="#top" aria-label="Sector home">
+    <svg class="mark" viewBox="0 0 34 12" aria-hidden="true"><rect x="0" y="1" width="14" height="10" rx="2"/><rect x="15.5" y="0" width="3" height="12" rx="1.2"/><rect x="20" y="1" width="14" height="10" rx="2"/></svg>
+    <span>SECTOR</span>
+  </a>
+  <nav class="nav__links" aria-label="Primary">
+    <a href="#system">How it works</a>
+    <a href="#build">Build</a>
+    <a href="#shift">Lighting</a>
+    <a href="#caps">End caps</a>
+  </nav>
+  <a class="btn btn--ghost btn--small" href="#reserve"><span class="dot" aria-hidden="true"></span>Join the list</a>
+</header>
+
+<main id="main">
+
+  <!-- Hero and the exploded-view story share one sticky stage and one model. -->
+  <section class="story" id="top" data-story>
+    <div class="stage" data-stage>
+      <div class="stage__canvas" data-story-canvas><img class="poster" data-poster alt="" hidden></div>
+      <div class="stage__veil" data-veil aria-hidden="true"></div>
+      <svg class="callouts" data-callout-lines aria-hidden="true"></svg>
+
+      <div class="hero__content" data-hero>
+        <h1 class="hero__title" data-reveal>The only modular dash for sim cockpits.</h1>
+        <div class="hero__foot" data-reveal>
+          <p class="hero__what">One base. Every layout.</p>
+          <p class="hero__sub">Sector puts a touchscreen DDU, button box, dials, flags, brows, ambient lighting, and more, on one modular base.</p>
+          <div class="hero__actions">
+            <a class="btn" href="#reserve">Join the reservation list</a>
+            <a class="link" href="#system">How it works</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="steps" id="system" aria-live="polite">
+        <article class="step" data-step="0">
+          <p class="step__n"><span>01</span>The only part you bolt down</p>
+          <h2>The base</h2>
+          <p>The Sector base bolts to your wheelbase, clears your quick release and carries power and data to both modules.</p>
+        </article>
+        <article class="step" data-step="1">
+          <p class="step__n"><span>02</span>Left, right, or both</p>
+          <h2>The swap</h2>
+          <p>Slide a module onto either side and SimHub recognizes it natively.</p>
+        </article>
+        <article class="step" data-step="2">
+          <p class="step__n"><span>03</span>Future modules fit</p>
+          <h2>What’s next</h2>
+          <p>Every Sector module connects to the base.</p>
+          <a class="cue step__cta" href="#build">
+            <span>Pick your modules</span>
+            <i class="cue__arrow" aria-hidden="true"></i>
+            <span class="cue__lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </a>
+        </article>
+      </div>
+
+      <div class="callout" data-for="0" data-callout="wheelbase"><b>Your wheelbase</b></div>
+      <div class="callout" data-for="0" data-callout="bolts"><b>Mounting bolts</b></div>
+      <div class="callout" data-for="0" data-callout="base"><b>Sector base</b><span>Slotted holes, open top for your quick release</span></div>
+      <div class="callout" data-for="1" data-callout="rail"><b>Slide rail</b><span>On both sides of the base</span></div>
+      <div class="callout" data-for="1" data-callout="pins"><b>Pogo-pin connector</b><span>Power and data to each module</span></div>
+
+      <ol class="stage__progress" aria-hidden="true"><li></li><li></li><li></li></ol>
+    </div>
+  </section>
+
+  <section class="build" id="build" aria-labelledby="build-title">
+    <div class="build__stage">
+      <div class="build__canvas" data-build-canvas><img class="poster" data-poster alt="" hidden></div>
+      <p class="build__name" data-build-name aria-live="polite">Base + Display + Control deck</p>
+      <p class="build__hint" aria-hidden="true">Drag to turn · Press the keys · Tap the screen</p>
+    </div>
+    <form class="build__panel" data-build>
+      <div class="build__intro">
+        <h2 id="build-title">Build yours.</h2>
+      </div>
+
+      <fieldset class="opt">
+        <legend>Left module</legend>
+        <div class="opt__row">
+          <label class="chip"><input type="radio" name="left" value="display"><span>Display</span></label>
+          <label class="chip"><input type="radio" name="left" value="command"><span>Control deck</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="opt">
+        <legend>Right module</legend>
+        <div class="opt__row">
+          <label class="chip"><input type="radio" name="right" value="display"><span>Display</span></label>
+          <label class="chip"><input type="radio" name="right" value="command"><span>Control deck</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="opt">
+        <legend>Keycaps <span data-label="caps">Stealth</span></legend>
+        <div class="opt__row">
+          <label class="swatch swatch--caps" title="Stealth"><input type="radio" name="caps" value="stealth" aria-label="Stealth"><span style="--c:#1d1e21"></span></label>
+          <label class="swatch swatch--caps" title="Arctic"><input type="radio" name="caps" value="arctic" aria-label="Arctic"><span style="--c:#e6e8eb"></span></label>
+          <label class="swatch swatch--caps" title="Smoke"><input type="radio" name="caps" value="smoke" aria-label="Smoke"><span style="--c:#4a4d54"></span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="opt">
+        <legend>Ambient light <span data-label="glow">Sodium</span></legend>
+        <div class="opt__row" data-glow-options></div>
+      </fieldset>
+
+      <fieldset class="opt opt--wide" data-screen-opt>
+        <legend>Screen layout</legend>
+        <div class="opt__row">
+          <label class="chip"><input type="radio" name="screen" value="race"><span>Race DDU</span></label>
+          <label class="chip"><input type="radio" name="screen" value="gauges"><span>Analog gauges</span></label>
+          <label class="chip"><input type="radio" name="screen" value="radio"><span>90s head unit</span></label>
+          <label class="chip"><input type="radio" name="screen" value="driver"><span>Driver card</span></label>
+          <label class="chip"><input type="radio" name="screen" value="clip"><span>GIFs and video</span></label>
+        </div>
+        <label class="opt opt--text" data-driver-opt hidden>
+          <span class="opt__legend">Your name and number</span>
+          <input type="text" name="driver" maxlength="14" autocomplete="off" spellcheck="false">
+        </label>
+      </fieldset>
+
+      <details class="specs">
+        <summary>Specs</summary>
+        <dl>
+          <div><dt>Display</dt><dd>Ultrawide touchscreen DDU, custom layouts</dd></div>
+          <div><dt>Control deck</dt><dd>Button box, mechanical switches, dials, start and ignition, custom macros</dd></div>
+          <div><dt>Dials</dt><dd>Brake bias, volume, custom</dd></div>
+          <div><dt>LEDs</dt><dd>RPM, flags, spotter, fuel, custom</dd></div>
+          <div><dt>Ambient light</dt><dd>Under both modules and on the end caps. Does everything the LEDs do: match them, or run it on its own</dd></div>
+          <div><dt>Connection</dt><dd>2 USB-C cables, one per module. Each carries that module’s controls, LEDs and ambient light</dd></div>
+          <div><dt>Software</dt><dd>SimHub</dd></div>
+          <div><dt>Fits</dt><dd>Simucube 2 and 3, Asetek</dd></div>
+        </dl>
+      </details>
+
+      <div class="total">
+        <dl data-lines></dl>
+        <p class="total__sum"><span>Launch set</span><b data-total>$1,299</b></p>
+        <a class="btn btn--block" href="#reserve">Join the list with this build</a>
+        <p class="total__note">Free to join. We’ll save this build with your email and write when preorders open.</p>
+      </div>
+    </form>
+  </section>
+
+  <section class="still">
+    <figure class="still__img">
+      <img src="assets/img/night-car.jpg" alt="A race car at night, headlights on, rounding a dark corner under track lights" loading="lazy" decoding="async" width="2400" height="1876">
+    </figure>
+    <p class="still__line">Named for the splits you chase every lap.</p>
+  </section>
+
+  <!-- RPM lights, then the room goes dark and the ambient light signals along with them. -->
+  <section class="shift" id="shift" data-shift>
+    <div class="shift__stage">
+      <div class="wash wash--left" data-wash="left" aria-hidden="true"></div>
+      <div class="wash wash--right" data-wash="right" aria-hidden="true"></div>
+      <div class="shift__canvas" data-shift-canvas><img class="poster" data-poster alt="" hidden></div>
+      <div class="shift__readout" aria-hidden="true">
+        <p class="shift__rpm"><span data-rpm>4,000</span><small>rpm</small></p>
+        <div class="shift__bar"><i data-rpm-bar></i></div>
+      </div>
+      <div class="shift__copy">
+        <article class="phase"><h2>See every shift coming.</h2><p>Matches each car’s own shift points, or set yours in SimHub.</p></article>
+        <article class="phase"><h2>More than mood lighting.</h2><p>A car on your left lights your left side. A yellow flag lights both. The ambient light signals with the LEDs, so you catch it without looking down.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="caps" id="caps" data-caps>
+    <div class="shift__stage">
+      <div class="shift__canvas" data-caps-canvas><img class="poster" data-poster alt="" hidden></div>
+      <svg class="callouts" data-caps-lines aria-hidden="true"></svg>
+      <div class="callout" data-cap-callout="rail"><b>Slide rail</b><span>On both ends of every module</span></div>
+      <div class="callout" data-cap-callout="pins"><b>Contacts</b><span>Power the light once it’s seated</span></div>
+      <div class="callout" data-cap-callout="ring"><b>End cap</b><span>A light ring runs all the way around</span></div>
+      <div class="shift__copy">
+        <article class="phase"><h2>End caps.</h2><p>Every module connects to either side of the base. An end cap covers the exposed rails.</p></article>
+        <article class="phase"><h2>Slide it up.</h2><p>End caps slide up into the end of each module. Once seated, they power on.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <div class="how__head">
+      <h2>Box to first lap.</h2>
+      <p>Mounting bolts and USB-C cables included.</p>
+    </div>
+    <ol class="how__steps">
+      <li>
+        <figure><img class="is-in" data-shot="core" src="assets/v2/posters/card-core.webp" loading="lazy" decoding="async" alt="The Sector base in front of a dotted wheelbase outline, with two USB-C cables running underneath" width="1000" height="800"></figure>
+        <h3>Mount the base</h3>
+        <p>Bolt it to your Simucube or Asetek wheelbase. The USB-C cables run underneath it to your PC, out of sight.</p>
+      </li>
+      <li>
+        <figure><img class="is-in" data-shot="exploded" src="assets/v2/posters/card-exploded.webp" loading="lazy" decoding="async" alt="A display module and a control deck sliding onto the Sector base" width="1000" height="800"></figure>
+        <h3>Slide on your modules</h3>
+        <p>Slide each one onto the base until it’s fully seated. That’s when power and data connect.</p>
+      </li>
+      <li>
+        <figure><img class="is-in" data-shot="assembled" src="assets/v2/posters/card-assembled.webp" loading="lazy" decoding="async" alt="A configured Sector with its LEDs on" width="1000" height="800"></figure>
+        <h3>Open SimHub and drive</h3>
+        <p>SimHub recognizes each module as it connects.</p>
+      </li>
+    </ol>
+    <p class="how__sims"><b>Works with</b> the 100+ games SimHub supports, including iRacing, Assetto Corsa Competizione, Le Mans Ultimate, Automobilista 2 and rFactor 2.</p>
+  </section>
+
+  <section class="shop" id="workshop" aria-label="Prototype photos and a note from the founder">
+    <div class="reel" data-reel>
+      <button class="reel__pause" type="button" data-reel-pause aria-pressed="false">Pause photos</button>
+      <ul data-reel-set>
+        <li><img src="assets/v2/workshop/mounted.webp" style="object-position:50% 22%" decoding="async" draggable="false" alt="The Sector base bolted to a Simucube wheelbase"></li>
+        <li><img src="assets/v2/workshop/keycaps.webp" style="object-position:42% 50%" decoding="async" draggable="false" alt="Prototype control deck with lights on and two keycaps removed"></li>
+        <li><img src="assets/v2/workshop/logo.webp" style="object-position:52% 50%" decoding="async" draggable="false" alt="Top edge of a module with the SECTOR name"></li>
+        <li><img src="assets/v2/workshop/controls.webp" style="object-position:70% 40%" decoding="async" draggable="false" alt="Prototype keys and dials"></li>
+        <li><img src="assets/v2/workshop/base.webp" style="object-position:50% 40%" decoding="async" draggable="false" alt="The Sector base by itself"></li>
+        <li><img src="assets/v2/workshop/bezel.webp" style="object-position:60% 50%" decoding="async" draggable="false" alt="Module front with a three-gauge surround"></li>
+        <li><img src="assets/v2/workshop/carbon.webp" style="object-position:50% 30%" decoding="async" draggable="false" alt="Carbon pattern on the back of a module"></li>
+      </ul>
+    </div>
+    <figure class="words"><blockquote>“[Your words: why you started building Sector, in two sentences.]”</blockquote><figcaption>Matt, founder</figcaption></figure>
+  </section>
+
+  <section class="reserve" id="reserve">
+    <div class="reserve__bg" aria-hidden="true"></div>
+    <div class="reserve__inner">
+      <h2>Join the reservation list.</h2>
+      <p class="reserve__lede">The Sector launch set is $1,299: base, display module and control deck. Joining is free, and you’ll hear first when preorders open.</p>
+      <div class="run" data-run aria-hidden="true"></div>
+      <p class="run__label" data-run-label>Be one of the first 20.</p>
+      <form class="reserve__form" data-reserve method="post" action="#reserve" novalidate>
+        <p class="reserve__build"><span class="dot" aria-hidden="true"></span><span data-reserve-build>Base + Display + Control deck</span><b data-reserve-total>$1,299</b><a href="#build">Edit</a></p>
+        <label class="sr" for="r-email">Email</label>
+        <input id="r-email" type="email" name="email" autocomplete="email" placeholder="Email address" required>
+        <button class="btn" type="submit">Join the list</button>
+        <p class="reserve__msg" data-msg role="status"></p>
+      </form>
+    </div>
+  </section>
+
+  <section class="faq">
+    <h2>Questions, answered.</h2>
+    <div class="faq__list">
+      <details><summary>Does it fit my wheelbase?</summary><p>Sector is tested on Simucube 2 Pro and Sport, Simucube 3 Ultimate, Pro and Sport, and Asetek wheelbases. Slotted holes adjust to many other patterns, and the open top clears quick-release hubs and rim mounts. We’ll post full measurements here.</p></details>
+      <details><summary>Which games does it work with?</summary><p>Sector works with the 100+ games SimHub supports, including iRacing, Assetto Corsa Competizione and Le Mans Ultimate. What the display shows depends on the telemetry each game sends.</p></details>
+      <details><summary>What software does it use?</summary><p>Sector runs on SimHub.</p></details>
+      <details><summary>What does the $1,299 set include?</summary><p>The base, a display module and a control deck. We’ll sell modules individually later.</p></details>
+      <details><summary>When can I order, and when does it ship?</summary><p>We’re still building it. We’ll email the preorder date and delivery window to the list first.</p></details>
+      <details><summary>What warranty comes with it?</summary><p>One year, plus 30-day returns.</p></details>
+      <details><summary>Will future modules fit?</summary><p>Yes. Every Sector module connects to the base you buy at launch.</p></details>
+      <details><summary>Can I change the keycaps?</summary><p>Yes. We’ll sell extra sets separately.</p></details>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <p class="foot__big" aria-hidden="true">SECTOR</p>
+  <div class="foot__row">
+    <p>© 2026 Sector · Game and product names are trademarks of their owners.</p>
+    <nav aria-label="Footer"><a href="#">Journal</a><a href="#">Discord</a><a href="#">Support</a><a href="#">Privacy</a></nav>
+  </div>
+</footer>
+
+<div class="buildbar" data-buildbar aria-hidden="true">
+  <span class="dot" aria-hidden="true"></span>
+  <span class="buildbar__name" data-bar-name>Base + Display + Control deck</span>
+  <b class="buildbar__total" data-bar-total>$1,299</b>
+  <a class="btn btn--small" href="#reserve" tabindex="-1">Join the list</a>
+</div>
+
+<script type="module" src="js/v2/page.js"></script>
+<script>
+// Drifts on its own and loops. Holds while hovered or dragged; a swipe or drag moves it by hand.
+(() => { const r = document.querySelector('[data-reel]'), set = r.querySelector('[data-reel-set]'), pause = r.querySelector('[data-reel-pause]'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, SPEED = 28;
+  for (let i = 0; i < 2 + Math.ceil(innerWidth / 1000); i++) { const c = set.cloneNode(true); c.removeAttribute('data-reel-set'); c.setAttribute('aria-hidden', 'true'); r.append(c); }
+  let x = 0, v = 0, last = 0, seen = false, over = false, stop = calm, hold = null;
+  const draw = () => { const w = set.getBoundingClientRect().width; x = ((x % w) + w) % w; r.style.transform = `translate3d(${-x}px,0,0)`; };
+  const tick = t => { if (!seen) { last = 0; return; } const dt = last ? Math.min(.05, (t - last) / 1000) : 0; last = t; if (!hold) { const to = stop || over ? 0 : SPEED; v += (to - v) * Math.min(1, dt * 4); if (Math.abs(v) > .05) { x += v * dt; draw(); } } requestAnimationFrame(tick); };
+  new IntersectionObserver(([e]) => { const was = seen; seen = e.isIntersecting; if (seen && !was) requestAnimationFrame(tick); }).observe(r.parentElement);
+  r.addEventListener('pointerenter', e => { over = e.pointerType === 'mouse'; }); r.addEventListener('pointerleave', () => { over = false; });
+  r.addEventListener('pointerdown', e => { if (e.button || e.target === pause) return; hold = { x: e.clientX, t: e.timeStamp }; v = 0; r.setPointerCapture(e.pointerId); r.classList.add('is-drag'); });
+  r.addEventListener('pointermove', e => { if (!hold) return; const d = hold.x - e.clientX, dt = Math.max(1, e.timeStamp - hold.t) / 1000; x += d; v = Math.max(-1500, Math.min(1500, v * .6 + d / dt * .4)); hold = { x: e.clientX, t: e.timeStamp }; draw(); });
+  for (const n of ['pointerup', 'pointercancel']) r.addEventListener(n, () => { hold = null; r.classList.remove('is-drag'); });
+  pause.addEventListener('click', () => { stop = !stop; pause.setAttribute('aria-pressed', stop); pause.textContent = stop ? 'Play photos' : 'Pause photos'; });
+})();
+</script>
+</body>
+</html>
