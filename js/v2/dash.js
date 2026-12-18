@@ -36,6 +36,8 @@ export class Drive {
 // Colors are linear light. Each LED gets [r, g, b]; order counts from the outer edge of the dash to the middle.
 const GREEN = [.02, .638, .202], AMBER = [1, .527, .027], RED = [1, .044, .044], BLUE = [.045, .2, 1], CAR = [1, .28, .008], YELLOW = [1, .72, .01], YELLOW_GLOW = [1, .46, .01]; // as ambient light the LED yellow turns green when it dims
 const fuelColor = laps => laps < 2 ? RED : laps < 4 ? AMBER : GREEN;
+// Delta: time gained on your best lap fills the right side green from the middle out, time lost fills the left side red. Full at half a second.
+const DELTA_FULL = .5, deltaSide = d => d >= 0 ? 'right' : 'left', deltaFill = d => clamp(Math.abs(d) / DELTA_FULL, 0, 1);
 const pulse = (t, calm) => calm ? 1 : .5 + .5 * Math.sin(t * 6); // about once a second, well under the rate that can trigger seizures
 export function lights(side, { drive, t, alert, calm }, out) {
   const bar = drive.bar, lit = bar * LEDS;
@@ -46,6 +48,7 @@ export function lights(side, { drive, t, alert, calm }, out) {
       if (alert.mode === 'car') { c = CAR; v = side === 'left' ? .65 + .35 * Math.sin(t * 6) : 0; }
       else if (alert.mode === 'blue') { c = BLUE; v = .3 + .7 * (.5 + .5 * Math.sin(t * 6 - x * .35)); }
       else if (alert.mode === 'yellow') { c = YELLOW; v = .25 + .75 * pulse(t, calm); }
+      else if (alert.mode === 'delta') { c = alert.delta >= 0 ? GREEN : RED; v = side === deltaSide(alert.delta) ? clamp(deltaFill(alert.delta) * LEDS - (LEDS - 1 - order), 0, 1) : 0; }
       else { const l = alert.laps; c = fuelColor(l); v = clamp(l / 6 * LEDS * 2 - x, 0, 1); }
     } else if (flash) { c = BLUE; v = 1; } else { c = order < 5 ? GREEN : order < 10 ? AMBER : RED; v = warnOff && order >= 10 ? 0 : clamp(lit - order, 0, 1); if (v > .99) v = 1; }
     for (let k = 0; k < 3; k++) out[i * 3 + k] = c[k] * v;
@@ -61,10 +64,19 @@ export function ambient(side, { t, alert, calm }, own, out) {
     if (alert.mode === 'car') { c = CAR; v = side === 'left' ? .35 + .65 * pulse(t, calm) : 0; }
     else if (alert.mode === 'yellow') { c = YELLOW_GLOW; v = .25 + .75 * pulse(t, calm); }
     else if (alert.mode === 'blue') { c = BLUE; v = .3 + .7 * pulse(t - (side === 'left' ? 0 : .45), calm); }
+    else if (alert.mode === 'delta') { c = alert.delta >= 0 ? GREEN : RED; v = side === deltaSide(alert.delta) ? .2 + .8 * deltaFill(alert.delta) : 0; }
     else { c = fuelColor(alert.laps); v = alert.laps < 2 ? .3 + .7 * pulse(t, calm) : 1; }
   }
   for (let k = 0; k < 3; k++) out[k] = c[k] * v;
   return out;
+}
+
+// ---------- keys ----------
+// When one key needs attention the others go dark and it lights alone: the fuel key flashes when it's time to box, the delta key shows gain or loss.
+export function keyCue({ t, alert, calm }) {
+  if (alert?.mode === 'fuel' && alert.laps < 2) return { name: 'Fuel full', color: RED, v: calm ? 1 : .15 + .85 * (Math.floor(t * 3.2) % 2) };
+  if (alert?.mode === 'delta') return { name: 'Delta', color: alert.delta >= 0 ? GREEN : RED, v: .35 + .65 * deltaFill(alert.delta) };
+  return null;
 }
 
 // ---------- screen ----------
@@ -135,13 +147,22 @@ const ALERT = {
     const n = 18, w = (SW - 152) / n; for (let i = 0; i < n; i++) { c.fillStyle = i < laps / 6 * n ? col : 'rgba(255,255,255,.1)'; c.fillRect(76 + i * w, 404, w - 12, 108); }
     put(c, 'E', 76, 564, f(700, 40), C.dim); put(c, 'F', SW - 88, 564, f(700, 40), C.dim, 'right');
   },
+  delta(c, { alert: { delta: d } }) { // a bar from the middle: right and green for time gained, left and red for time lost
+    const col = d >= 0 ? C.good : C.bad, mid = SW / 2, half = SW / 2 - 76, w = half * deltaFill(d);
+    put(c, 'DELTA', 76, 104, f(600, 56), C.dim, 'left', 6); put(c, 'TO BEST LAP', SW - 76, 104, f(600, 56), C.dim, 'right', 6);
+    put(c, `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}`, mid, 350, f(800, 270), col, 'center');
+    c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(76, 404, half * 2, 108); c.fillStyle = col; c.fillRect(d >= 0 ? mid : mid - w, 404, w, 108); c.fillStyle = C.fg; c.fillRect(mid - 4, 388, 8, 140);
+    put(c, 'LOST', 76, 564, f(700, 40), C.dim); put(c, 'GAINED', SW - 76, 564, f(700, 40), C.dim, 'right');
+  },
   car(c, { t, alert: { k } }) { // top-down radar: the other car draws level on the left
     const me = 760, car = (x, y, col) => { c.fillStyle = '#1b1c20'; for (const [a, b] of [[-76, -118], [52, -118], [-76, 66], [52, 66]]) c.fillRect(x + a, y + b, 24, 56); c.fillStyle = col; c.beginPath(); c.roundRect(x - 56, y - 156, 112, 312, 38); c.fill(); c.fillRect(x - 74, y + 124, 148, 24); c.fillStyle = 'rgba(5,5,6,.75)'; c.beginPath(); c.roundRect(x - 38, y - 56, 76, 104, 20); c.fill(); };
     c.fillStyle = `rgba(255,171,31,${(.16 + .1 * Math.sin(t * 6)).toFixed(3)})`; c.fillRect(0, 0, me - 100, SH); c.fillStyle = 'rgba(255,255,255,.16)'; for (let y = -80; y < SH; y += 120) c.fillRect(me - 103, y + t * 260 % 120, 6, 60);
     car(me, SH / 2, C.fg); car(me - 206, SH / 2 + 330 * (1 - Math.min(1, k * 1.8)), C.amber); put(c, 'CAR', 1080, 284, f(800, 190), C.amber); put(c, 'LEFT', 1080, 460, f(800, 190), C.amber);
   },
 };
-export function drawScreen(c, s) { // s: { drive, t, layout, driver, accent, alert, calm }
+export function drawScreen(c, s) { // s: { drive, t, layout, driver, accent, alert, calm, night }
   c.save(); c.setTransform(c.canvas.width / SW, 0, 0, c.canvas.height / SH, 0, 0); c.textBaseline = 'alphabetic'; c.fillStyle = C.bg; c.fillRect(0, 0, SW, SH);
-  s.alert ? ALERT[s.alert.mode](c, s) : (DRAW[s.layout] || DRAW.race)(c, s); c.restore();
+  s.alert ? ALERT[s.alert.mode](c, s) : (DRAW[s.layout] || DRAW.race)(c, s);
+  if (s.night > .003) { c.globalAlpha = s.night; c.globalCompositeOperation = 'saturation'; c.fillStyle = '#000'; c.fillRect(0, 0, SW, SH); c.globalCompositeOperation = 'multiply'; c.fillStyle = s.accent; c.fillRect(0, 0, SW, SH); } // night mode: everything in one color
+  c.restore();
 }

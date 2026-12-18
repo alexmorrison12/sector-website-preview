@@ -96,7 +96,8 @@ function onknob(name, to) {
   const d = DIALS[name]; if (!d) return; const [label, start, step, lo, hi, show] = d, n = Math.round(to / 0.35); if (dialAt[name] === n) return; dialAt[name] = n;
   say(`<b>${label}</b>&nbsp;${show(Math.max(lo, Math.min(hi, start + n * step)))}`);
 }
-const onkey = name => say(`<b>${name}</b>&nbsp;pressed`);
+// The Headlights key also switches night mode on and off, everywhere on the page.
+const onkey = name => { if (name !== 'Headlights') return say(`<b>${name}</b>&nbsp;pressed`); engine.night(!engine.isNight); say(`<b>Headlights</b>&nbsp;${engine.isNight ? 'on · night mode' : 'off'}`); };
 
 // Pictures of the 3D, taken from the same cameras. They cover slow loading, and replace the 3D on devices that can't run it.
 let lite = false;
@@ -110,7 +111,7 @@ function litePosters() {
   if (!lite) return;
   poster(storyEl, storyP < 0.11 ? `story0-${pair()}` : storyP < 0.44 ? 'story1' : storyP < 0.74 ? 'story2' : 'story3');
   poster(buildEl, `build-${pair()}`); poster(capsEl, `caps${capPhase}`);
-  poster(shiftEl, `shift-${shiftP >= WARN ? ALERTS.findLast(a => shiftP >= a.from).mode : shiftP >= DARK ? 'dark' : shiftP >= 0.35 ? 'rpm4' : shiftP >= 0.245 ? 'rpm3' : shiftP >= 0.1 ? 'rpm2' : 'rpm1'}`);
+  poster(shiftEl, `shift-${shiftP >= WARN ? ALERTS.findLast(a => shiftP >= a.from).mode : shiftP >= DARK ? 'dark' : shiftP >= DARK * 0.85 ? 'rpm4' : shiftP >= DARK * 0.6 ? 'rpm3' : shiftP >= DARK * 0.25 ? 'rpm2' : 'rpm1'}`);
 }
 function goLite() { lite = true; document.documentElement.classList.add('is-lite'); litePosters(); applyStory(storyP); }
 
@@ -292,15 +293,21 @@ const phases = $$('[data-shift] .phase');
 const washes = { left: $('[data-wash="left"]'), right: $('[data-wash="right"]') };
 const rpmUnit = $('.shift__rpm small');
 const PHASE_COLORS = ['#27d17c', '#ffc02e', '#ff3b3b', '#3d7bff'];
-// As scroll progress: the RPM climb, the room going dark, then alerts in the dark.
-const DARK = 0.41, WARN = 0.515;
+// The section's scroll, in screen heights: the RPM climb, the room going dark, then alerts in the dark, each with its own stretch.
+const TRAVEL = 7, vh = n => n / (TRAVEL * 100); // .shift is 800vh tall in v2.css
+const DARK = vh(217), WARN = vh(273);
+const GOOD = '#27d17c', BAD = '#ff3b3b';
 const ALERTS = [
-  { mode: 'car', from: WARN, color: '#ff8f1f', text: () => 'Car left', unit: '' },
-  { mode: 'yellow', from: 0.643, color: '#ffd21f', text: () => 'Yellow flag', unit: '' },
-  { mode: 'blue', from: 0.771, color: '#3d7bff', text: () => 'Blue flag', unit: '' },
-  { mode: 'fuel', from: 0.875, color: '#ffc02e', text: k => fuelLaps(k).toFixed(1), unit: 'laps of fuel' },
-];
-const fuelLaps = k => 6 - 5 * k;
+  { mode: 'car', from: WARN, color: '#ff8f1f', text: () => 'Car left', unit: () => '' },
+  { mode: 'yellow', from: vh(341), color: '#ffd21f', text: () => 'Yellow flag', unit: () => '' },
+  { mode: 'blue', from: vh(409), color: '#3d7bff', text: () => 'Blue flag', unit: () => '' },
+  { mode: 'delta', from: vh(464), text: k => `${deltaAt(k) >= 0 ? '+' : '−'}${Math.abs(deltaAt(k)).toFixed(2)}`, unit: k => (deltaAt(k) >= 0 ? 's gained' : 's lost'), phase: 2 },
+  { mode: 'fuel', from: vh(544), text: k => fuelLaps(k).toFixed(1), unit: () => 'laps of fuel', phase: 3 },
+  { mode: 'night', from: vh(624), color: 'var(--glow)', text: () => 'Night mode', unit: () => '', phase: 4 },
+].map((a, i, all) => ({ ...a, span: ((all[i + 1]?.from ?? 1) - a.from) * 0.8 })); // each one plays out over the first four fifths of its stretch, then holds
+const fuelLaps = k => 6 - 5 * Math.min(1, k / 0.6); // under two laps for the second half, so the fuel key has time to flash
+// Time gained on the best lap: up to +0.46 s, then it slips away to -0.38 s.
+const deltaAt = k => k < 0.4 ? 0.46 * smoothstep(0, 0.4, k) : 0.46 - 0.84 * smoothstep(0.4, 1, k);
 let phaseOn = -1, lastReadout = '';
 function setReadout(text, unit, color, bar) {
   if (text + unit !== lastReadout) { rpmText.textContent = text; rpmUnit.textContent = unit; lastReadout = text + unit; }
@@ -308,7 +315,7 @@ function setReadout(text, unit, color, bar) {
   readout.style.setProperty('--rpm-c', color);
 }
 function applyShift(p) {
-  const phase = p < DARK ? 0 : 1;
+  let phase = p < DARK ? 0 : 1;
   if (phase === 0) {
     // Each colour matches the LED bands in dash.js (15 LEDs from 6,400 to 8,550 rpm: 5 green, 5 amber, 5 red).
     // Green is short so the first LED lights on entry; amber, red and blue each hold longer.
@@ -317,22 +324,24 @@ function applyShift(p) {
     shiftDash.setAlert(null).hold(rpm, 3);
     setReadout((Math.round(rpm / 10) * 10).toLocaleString('en-US'), 'rpm', PHASE_COLORS[rpm < 7117 ? 0 : rpm < 7834 ? 1 : rpm < 8540 ? 2 : 3], (rpm - 4000) / 4620);
   } else if (p >= WARN) {
-    const a = ALERTS.findLast(x => p >= x.from), k = Math.min(1, (p - a.from) / 0.1);
-    shiftDash.hold(6150, 4).setAlert(a.mode, k, fuelLaps(k));
-    const color = a.mode === 'fuel' ? (fuelLaps(k) < 2 ? '#ff3b3b' : fuelLaps(k) < 4 ? '#ffc02e' : '#27d17c') : a.color;
-    setReadout(a.text(k), a.unit, color, a.mode === 'fuel' ? fuelLaps(k) / 6 : 1);
+    const a = ALERTS.findLast(x => p >= x.from), k = Math.min(1, (p - a.from) / a.span), d = deltaAt(k);
+    if (a.mode === 'night') shiftDash.setAlert(null).hold(null); else shiftDash.hold(6150, 4).setAlert(a.mode, k, fuelLaps(k), d);
+    const color = a.mode === 'fuel' ? (fuelLaps(k) < 2 ? BAD : fuelLaps(k) < 4 ? '#ffc02e' : GOOD) : a.mode === 'delta' ? (d >= 0 ? GOOD : BAD) : a.color;
+    setReadout(a.text(k), a.unit(k), color, a.mode === 'fuel' ? fuelLaps(k) / 6 : a.mode === 'delta' ? Math.abs(d) / 0.5 : 1);
+    phase = a.phase ?? 1;
   } else shiftDash.setAlert(null).hold(null); // the dash drives itself
   if (phase !== phaseOn) { phaseOn = phase; phases.forEach((el, i) => el.classList.toggle('is-on', i === phase)); }
-  readout.classList.toggle('is-off', p >= DARK && p < WARN);
+  readout.classList.toggle('is-off', (p >= DARK && p < WARN) || p >= NIGHT); // night mode has no number to show
 }
 let shiftP = 0;
 const mixCam = (a, b, t) => { const m = (x, y) => Array.isArray(x) ? x.map((v, i) => m(v, y[i])) : x + (y - x) * t; return Object.fromEntries(Object.keys(a).map(k => [k, m(a[k], b[k])])); };
-const darkAt = p => smooth(DARK - 0.02, DARK + 0.1, p);
+const darkAt = p => smooth(DARK - vh(11), DARK + vh(53), p);
+const NIGHT = ALERTS.at(-1).from;
 // Straight on for the RPM lights. As the room goes dark the camera rises and moves round to the right, so the light under the modules comes into view.
 const shiftAt = at => (W, H) => {
   const small = W < 720, k = darkAt(at()), ps = (small ? rest({ yaw: 0, pitch: 0.06, fit: 0.86, target: [0, 20, 0] }) : rest({ yaw: 0, pitch: 0.05, fit: 0.74, shift: [0.02, -0.01] }))(W, H);
   const low = (small ? rest({ yaw: 0.3, pitch: 0.3, fit: 0.82, shift: [0, 0.06] }) : rest({ yaw: 0.42, pitch: 0.27, fit: 0.57, shift: [0.14, -0.01], target: [0, 20, -30] }))(W, H);
-  ps.cam = mixCam(ps.cam, low.cam, k); ps.env = 1 - 0.76 * k; return ps;
+  ps.cam = mixCam(ps.cam, low.cam, k); ps.env = 1 - 0.76 * k; ps.night = smooth(NIGHT, NIGHT + vh(22), at()); return ps;
 };
 // The walls pick up whatever color each side of the dash is showing.
 function paintWash() {
@@ -357,19 +366,25 @@ const capLines = $('[data-caps-lines]');
 const capNotes = $$('[data-cap-callout]');
 let capsP = 0, capPhase = -1;
 const linear = hex => hex === '#ffa23a' ? [1, 0.33, 0.03] : [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+// After the cap is seated the section goes on to the ends still in development: the cap comes off for the fan and the mirror, and returns with a dot matrix.
+const capDown = p => 1 - smooth(0.34, 0.4, p) + smooth(0.5, 0.53, p) - smooth(0.89, 0.92, p), capAway = p => smooth(0.53, 0.6, p) - smooth(0.83, 0.89, p);
 function capColors(p) { // the cap is only lit while its contacts touch
-  const c = linear(build.glow), on = smooth(0.4, 0.43, p); return { left: c.map(v => v * on), right: c };
+  const c = linear(build.glow), on = Math.max(0, 1 - capDown(p) * 12); return { left: c.map(v => v * on), right: c };
 }
 const capsAt = at => (W, H) => {
   const p = at(), small = W < 720, view = 2 * Math.tan(VFOV / 2), near = (w, h) => Math.max(h / view, w / (view * W / H));
-  const apart = { yaw: -0.98, pitch: 0.2, dist: near(400, 380), target: [-410, 10, 20], shift: small ? [0, 0.1] : [0.12, 0.02] };
-  const seated = { yaw: -0.78, pitch: 0.2, dist: near(440, 400), target: [-330, 10, 5], shift: small ? [0, 0.1] : [0.14, 0.02] };
+  const apart = { yaw: -0.98, pitch: 0.2, dist: near(400, 380), target: [-425, 10, 20], shift: small ? [0, 0.1] : [0.12, 0.02] };
+  const seated = { yaw: -0.78, pitch: 0.2, dist: near(440, 400), target: [-345, 10, 5], shift: small ? [0, 0.1] : [0.14, 0.02] };
   const ps = rest({ yaw: 0, pitch: 0, fit: 0.6, inspect: 0.5 })(W, H);
-  ps.cam = mixCam(apart, seated, smooth(0.2, 0.42, p));
-  ps.parts.capL = [-150 * (1 - smooth(0.21, 0.33, p)), 0, -DOCK * (1 - smooth(0.34, 0.4, p))]; ps.turn = { capL: 2.5 * (1 - smooth(0.07, 0.2, p)) };
+  // The outlines face the driver, so they're seen from the front; the dot matrix is on the cap's outer face, seen from the side.
+  const front = { yaw: 0.14, pitch: 0.16, dist: near(520, 330), target: [-450, -30, 10], shift: small ? [0, 0.12] : [0.14, 0.02] };
+  const side = { yaw: -1.12, pitch: 0.14, dist: near(380, 330), target: [-392, 15, 10], shift: small ? [0, 0.1] : [0.12, 0.02] };
+  ps.cam = mixCam(mixCam(mixCam(apart, seated, smooth(0.2, 0.42, p)), front, smooth(0.5, 0.6, p)), side, smooth(0.83, 0.93, p));
+  ps.parts.capL = [-150 * (1 - smooth(0.21, 0.33, p)) - 900 * capAway(p), 0, -DOCK * capDown(p)]; ps.turn = { capL: 2.5 * (1 - smooth(0.07, 0.2, p)) };
+  ps.ghost = { fan: smooth(0.56, 0.61, p) * (1 - smooth(0.66, 0.69, p)), mirror: smooth(0.69, 0.73, p) * (1 - smooth(0.81, 0.84, p)), dots: smooth(0.92, 0.95, p) };
   return ps;
 };
-const NOTES = { rail: ['left', [-366, 21, 62], [64, -205, 1]], pins: ['capL', [-368, 25, -42], [-64, -112, -1]], ring: ['capL', [-363, 21, 83], [-56, -30, -1]] };
+const NOTES = { rail: ['left', [-381, 21, 62], [64, -205, 1]], pins: ['capL', [-383, 25, -42], [-64, -112, -1]], ring: ['capL', [-378, 21, 83], [-56, -30, -1]] };
 function drawNotes(ps) {
   const on = capsP < 0.09 && innerWidth >= 1100 && !lite; capLines.style.opacity = on ? '1' : '0'; capNotes.forEach(n => n.classList.toggle('is-on', on)); if (!on) return;
   const full = { ...ps.cam, yaw: ps.cam.yaw + caps.drag, pitch: ps.cam.pitch + caps.tilt }; let d = '', dots = '';
@@ -385,12 +400,13 @@ function projectIn(cam, pt, rect) { const q = project({ ...cam, shift: [0, 0] },
 const caps = engine.view(capsEl, { pose: capsAt(() => capsP), dash: capsDash, mods: mods(), onscreen: nextScreen, onkey, ondraw: drawNotes });
 function applyCaps(p) {
   capsP = p; capsDash.capColor = capColors(p); caps.dirty = true;
-  const n = p < 0.2 ? 0 : 1;
+  const n = p < 0.2 ? 0 : p < 0.5 ? 1 : p < 0.69 ? 2 : p < 0.84 ? 3 : 4;
   if (n !== capPhase) { capPhase = n; capPhases.forEach((el, i) => el.classList.toggle('is-on', i === n)); litePosters(); }
 }
-const CAPS_END = 0.5; // a short hold once the cap is seated and lit
+// The first 250vh of scroll attach the cap (to 0.5), the next 240vh show the three ends in development. .caps is 590vh tall in v2.css.
+const capsAtScroll = s => { const t = s * 490; return t < 250 ? t / 500 : 0.5 + (t - 250) / 480; };
 applyCaps(0);
-ScrollTrigger.create({ trigger: '[data-caps]', start: 'top top', end: 'bottom bottom', scrub: true, onUpdate: s => applyCaps(s.progress * CAPS_END) });
+ScrollTrigger.create({ trigger: '[data-caps]', start: 'top top', end: 'bottom bottom', scrub: true, onUpdate: s => applyCaps(capsAtScroll(s.progress)) });
 
 // ---------- 6. still ----------
 if (!reduced) {
@@ -402,12 +418,12 @@ if (!reduced) {
 const only = (...on) => Object.fromEntries(['housing', 'bolts', 'left', 'right', 'matrix', 'capL', 'capR'].map(k => [k, on.includes(k) ? 1 : 0]));
 const apart = { left: [-120, 0, DOCK], capL: [-120, 0, DOCK], right: [120, 0, DOCK], capR: [120, 0, DOCK] };
 const CARDS = {
-  core: { keys: ['glow'], w: 1000, h: 800, pose: rest({ yaw: -0.6, pitch: 0.26, fit: 0.8, high: 0.78, wide: 340, visible: only('housing', 'bolts'), parts: { wheelbase: [0, 120, 0], bolts: [0, -90, 0] }, target: [0, 50, 10], wb: [1, 0], cables: 1, inspect: 1 }) },
-  exploded: { keys: ['left', 'right', 'caps', 'glow', 'screen', 'driver'], w: 1000, h: 800, pose: rest({ yaw: -0.5, pitch: 0.3, fit: 0.82, wide: 1040, parts: apart, target: [0, 20, 20], inspect: 0.8 }) },
+  core: { keys: ['glow'], w: 1000, h: 800, pose: rest({ yaw: -0.6, pitch: 0.26, fit: 0.8, high: 0.78, wide: 370, visible: only('housing', 'bolts'), parts: { wheelbase: [0, 120, 0], bolts: [0, -90, 0] }, target: [0, 50, 10], wb: [1, 0], cables: 1, inspect: 1 }) },
+  exploded: { keys: ['left', 'right', 'caps', 'glow', 'screen', 'driver'], w: 1000, h: 800, pose: rest({ yaw: -0.5, pitch: 0.3, fit: 0.82, wide: 1070, parts: apart, target: [0, 20, 20], inspect: 0.8 }) },
   assembled: { keys: ['left', 'right', 'caps', 'glow', 'screen', 'driver'], w: 1000, h: 800, pose: rest({ yaw: -0.36, pitch: 0.2, fit: 0.78, target: [0, 20, -14] }) },
-  display: { keys: ['glow', 'screen', 'driver'], mods: { left: 'display', right: 'command' }, w: 1100, h: 1180, pose: rest({ yaw: -0.36, pitch: 0.2, fit: 0.62, wide: 250, high: 0.95, visible: only('left', 'capL'), target: [-222, 20, -14], inspect: 0.25 }) },
-  command: { keys: ['glow', 'caps'], mods: { left: 'display', right: 'command' }, w: 1200, h: 900, pose: rest({ yaw: 0.36, pitch: 0.2, fit: 0.7, wide: 250, high: 0.95, visible: only('right', 'capR'), target: [222, 20, -14], inspect: 0.25 }) },
-  signal: { keys: ['glow'], mods: { left: 'display', right: 'command' }, w: 1200, h: 900, pose: rest({ yaw: -0.3, pitch: 0.2, fit: 0.7, wide: 250, high: 0.95, visible: only('matrix', 'capR'), target: [222, 20, -14], inspect: 0.25 }) },
+  display: { keys: ['glow', 'screen', 'driver'], mods: { left: 'display', right: 'command' }, w: 1100, h: 1180, pose: rest({ yaw: -0.36, pitch: 0.2, fit: 0.62, wide: 250, high: 0.95, visible: only('left', 'capL'), target: [-237, 20, -14], inspect: 0.25 }) },
+  command: { keys: ['glow', 'caps'], mods: { left: 'display', right: 'command' }, w: 1200, h: 900, pose: rest({ yaw: 0.36, pitch: 0.2, fit: 0.7, wide: 250, high: 0.95, visible: only('right', 'capR'), target: [237, 20, -14], inspect: 0.25 }) },
+  signal: { keys: ['glow'], mods: { left: 'display', right: 'command' }, w: 1200, h: 900, pose: rest({ yaw: -0.3, pitch: 0.2, fit: 0.7, wide: 250, high: 0.95, visible: only('matrix', 'capR'), target: [237, 20, -14], inspect: 0.25 }) },
 };
 const cardImgs = $$('[data-shot]');
 const cardLook = name => isDefault(build, CARDS[name].keys) ? '' : CARDS[name].keys.map(k => build[k]).join('|');

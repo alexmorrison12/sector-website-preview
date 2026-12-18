@@ -85,5 +85,5 @@ export function frameRect(w, h) {
 
 export const ANCHORS = {
   wheelbase: ['wheelbase', [-20, 175, 72]], bolts: ['bolts', [57, 34, -50]], base: ['housing', [62, 0, 80]],
-  rail: ['housing', [-77, 21, 55]], pins: ['housing', [-81, 21, -42]],
+  rail: ['housing', [-92, 21, 55]], pins: ['housing', [-96, 21, -42]],
 };

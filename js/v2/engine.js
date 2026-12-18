@@ -11,10 +11,11 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { VFOV, FLOOR } from './choreo.js';
 import { cssColor } from '../util.js';
-import { Drive, lights, ambient, drawScreen, loadLayout, LEDS, SW, SH } from './dash.js';
+import { Drive, lights, ambient, keyCue, drawScreen, loadLayout, LEDS, SW, SH } from './dash.js';
+import { CONCEPTS, CAP_DOTS } from './concepts.js';
 import { strips, floorMaterial, darkGloss } from './light.js';
 
-const SWAP = 438.5; // between the left and right module positions
+const SWAP = 468.5; // between the left and right module positions
 export const DOCK = 54; // a module goes in from the side this much too high, then drops to lock
 const KEYS = { stealth: null, arctic: '#e6e8eb', smoke: '#4a4d54' }; // stealth is the Blender material as it is
 export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,7 +32,7 @@ function backdrop(el) {
 export class Dash {
   constructor(layout) { this.drive = new Drive(); this.layout = layout; this.alert = null; this.held = null; this.t = 0; this.age = 1; this.led = { left: new Float32Array(LEDS * 3), right: new Float32Array(LEDS * 3) }; }
   hold(rpm, gear) { this.held = rpm == null ? null : { rpm, gear }; this.age = 1; return this; }
-  setAlert(mode, k = 0, laps = 6) { this.alert = mode ? { mode, k, laps } : null; this.age = 1; return this; }
+  setAlert(mode, k = 0, laps = 6, delta = 0) { this.alert = mode ? { mode, k, laps, delta } : null; this.age = 1; return this; }
   step(dt) {
     if (this.held) this.drive.hold(this.held.rpm, this.held.gear, still ? 1 : Math.min(1, dt * 14));
     if (still) return; this.t += dt; this.age += dt; if (!this.held && !this.alert) this.drive.step(dt);
@@ -39,7 +40,7 @@ export class Dash {
 }
 
 // Everything bolted together, seen at rest. `fit` is how much of the width the dash fills.
-export function rest({ yaw, pitch, fit, high = .62, shift = [0, 0], target = [0, 20, 0], wide = 700, parts = {}, visible = {}, wb = [0, 0], inspect = 0, cables = 0 }) {
+export function rest({ yaw, pitch, fit, high = .62, shift = [0, 0], target = [0, 20, 0], wide = 730, parts = {}, visible = {}, wb = [0, 0], inspect = 0, cables = 0 }) {
   return (W, H) => {
     const v = Math.tan(VFOV / 2), dist = Math.max(wide * Math.cos(yaw) / (2 * v * W / H * fit), 230 / (2 * v * high)) + wide * .35 * Math.abs(Math.sin(yaw)), o = [0, 0, 0];
     return { rect: { x: 0, y: 0, w: W, h: H }, cam: { yaw, pitch, dist, target, shift }, wb, inspect, cables,
@@ -49,6 +50,7 @@ export function rest({ yaw, pitch, fit, high = .62, shift = [0, 0], target = [0,
 
 export function createEngine({ model, studio, front, outline, accent = '#ffa23a', driver = '', caps = 'stealth', onlite = () => {}, onknob = () => {} }) {
   let renderer, scene, camera, floor, ins, ins2, line, fill, cables, scr, scrTex, mat, matTex, loaded = false, stopped = false;
+  let nightK = 0, nightTo = 0, shownNight = 0, dots; const ghosts = {}; // night mode: 0 day, 1 night. ghosts: outlines of parts still in development
   let ratio = 1, phone = false, lastT = 0, slow = 0, crawl = 0, busy = 0, beat = 0, maxW = 2, maxH = 2;
   const U = strips(), drain = U.uDrain, HOT = 1.7, BRIGHT = .75, gloss = { uGloss: { value: 1.8 }, uPano: { value: null }, uEnv: { value: 1 } }; // uGloss: how strong the shine on the front is. BRIGHT: the dimmer for all studio lights. HOT: the diffusers are bright enough to read as a light, not as paint
   const parts = {}, glowMats = { left: [], right: [] }, amb = { left: [0, 0, 0], right: [0, 0, 0] }, keyMats = new Set(), lit = [], glow = new THREE.Color(), views = new Set(), led = { left: new Float32Array(LEDS * 3), right: new Float32Array(LEDS * 3) };
@@ -109,7 +111,7 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
   }
   function setupLeds(part, side) {
     part.traverse(o => { if (!o.isMesh || !/^RPM_LED/.test(o.material.name)) return;
-      const p = o.geometry.attributes.position, a = new Float32Array(p.count), v = new THREE.Vector3(), cx = side === 'left' ? -.2193 : .2193; o.updateWorldMatrix(true, false);
+      const p = o.geometry.attributes.position, a = new Float32Array(p.count), v = new THREE.Vector3(), cx = side === 'left' ? -.2343 : .2343; o.updateWorldMatrix(true, false);
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); a[i] = Math.max(0, Math.min(LEDS - 1, Math.round((v.x - cx + .126) / .018))); }
       o.geometry.setAttribute('aLed', new THREE.BufferAttribute(a, 1)); o.material = ledMaterial(o.material, side); });
   }
@@ -134,6 +136,20 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
     });
     for (const t of keys) if (t.label && !t.label.emissiveMap) { t.label.emissiveMap = t.label.map; t.label.emissive.set('#fff'); t.label.emissiveIntensity = 0; t.label.needsUpdate = true; }
   }
+  // Outlines of the end modules in development, and a dot matrix on the face of the left end cap.
+  function setupConcepts() {
+    for (const name in CONCEPTS) { const l = new LineSegments2(new LineSegmentsGeometry().setPositions(CONCEPTS[name].flatMap(p => V(...p).divideScalar(1000).toArray())), new LineMaterial({ color: '#d5d8e2', linewidth: 1.3, dashed: true, dashSize: .0042, gapSize: .0032, transparent: true, depthWrite: false }));
+      l.computeLineDistances(); l.renderOrder = 12; l.frustumCulled = false; l.visible = false; scene.add(l); ghosts[name] = l; }
+    const { x, cols, rows, y0, z0, pitch, size } = CAP_DOTS, pos = [], idx = [], h = size / 2;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const y = y0 + c * pitch, z = z0 + r * pitch, b = pos.length / 3; for (const [dy, dz] of [[-h, -h], [h, -h], [h, h], [-h, h]]) pos.push(...V(x, y + dy, z + dz).divideScalar(1000).toArray()); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setIndex(idx);
+    dots = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })); dots.renderOrder = 12; dots.frustumCulled = false; dots.visible = false; scene.add(dots);
+  }
+  function drawDots(t, a) { // arrows running up the cap, in the ambient color
+    const { cols, rows } = CAP_DOTS, col = dots.geometry.attributes.color, mid = (cols - 1) / 2;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const on = (((r + Math.abs(c - mid) - Math.floor(t * 7)) % 7) + 7) % 7 < 2 ? 1.5 : .07, b = (r * cols + c) * 4; for (let k = 0; k < 4; k++) col.setXYZ(b + k, glow.r * on * a, glow.g * on * a, glow.b * on * a); }
+    col.needsUpdate = true;
+  }
   function drawMatrix(t) { // chequered flag, position board, blue flag
     const c = mat, phase = still ? 0 : Math.floor(t / 3.2) % 3, F = { P: ['11110', '10001', '10001', '10001', '11110', '10000', '10000', '10000', '10000'], 3: ['01110', '10001', '00001', '00001', '00110', '00001', '00001', '10001', '01110'] };
     for (let y = 0; y < 16; y++) for (let x = 0; x < 44; x++) {
@@ -157,25 +173,32 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
     for (const s of ['left', 'right']) for (const k in slots[s]) slots[s][k].visible = false;
     for (const k of ['housing', 'wheelbase', 'bolts', 'matrix', 'capL', 'capR']) { put(parts[k], pos[k]); parts[k].visible = see(k); }
     for (const k of ['capL', 'capR']) { // an end cap can also turn around its own middle
-      const a = ps.turn?.[k] || 0, n = parts[k], c = V(k === 'capL' ? -363.4 : 363.4, 21.25, 0).divideScalar(1000); n.rotation.y = a; if (!a) continue;
+      const a = ps.turn?.[k] || 0, n = parts[k], c = V(k === 'capL' ? -378.4 : 378.4, 21.25, 0).divideScalar(1000); n.rotation.y = a; if (!a) continue;
       n.position.copy(n.userData.home).sub(c).applyAxisAngle(UP, a).add(c).add(V(...pos[k]).divideScalar(1000)); }
     for (const s of ['left', 'right']) { const n = moduleFor(s, m[s]); n.visible = see(s); if (n.visible) put(n, pos[s]); }
+    for (const k in ghosts) { const a = ps.ghost?.[k] ?? 0, g = ghosts[k]; g.visible = a > .003; g.material.opacity = a * .9; g.position.copy(V(...pos.left).divideScalar(1000)); }
+    if (dots) { const a = ps.ghost?.dots ?? 0; dots.visible = a > .003 && see('capL'); if (dots.visible) { dots.position.copy(V(...pos.capL).divideScalar(1000)); drawDots(v.dash.t, a); } }
     if (line) { line.position.copy(V(...pos.wheelbase).divideScalar(1000)); showWheelbase(...ps.wb); cables.visible = !!ps.cables; cables.material.color.copy(cables.material.userData.full).multiplyScalar(ps.wb[0]); }
-    const A = U.uA.value; ['left', 'right', 'matrix'].forEach((k, i) => { const o = pos[k]; A[i].set((i ? .2193 : -.2193) + o[0] / 1000, (-62.5 + o[2] - FLOOR) / 1000, -(.0273 + o[1] / 1000), see(k) ? 1 : 0); });
-    ['capL', 'capR'].forEach((k, i) => { const o = pos[k]; U.uE.value[i].set((i ? .373 : -.373) + o[0] / 1000, (-61 + o[2] - FLOOR) / 1000, -(.0213 + o[1] / 1000), see(k) ? 1 : 0); });
-    ins.intensity = 3.2 * ps.inspect; gloss.uEnv.value = BRIGHT * (ps.env ?? 1);
-    ins2.intensity = 2 * ps.inspect;
-    floor.material.uniforms.uBase.value.set(...v.base); floor.material.uniforms.uSpot.value = (v.base[0] > .06 ? .5 : 1) * BRIGHT * (ps.env ?? 1); scene.environmentIntensity = BRIGHT * (ps.env ?? 1); /* turns the studio lights down */ const power = ps.power ?? 1; for (const [q, full] of lit) q.emissiveIntensity = full * power; U.uPow.value = power;
-    for (const k of keys) if (k.label) { k.label.color.setRGB(1, 1, 1).lerp(glow, .85 * power); k.label.emissive.copy(glow); k.label.emissiveIntensity = (.8 + k.flash * 1.4) * power; } // the keys are backlit in the ambient color, and flash when pressed
-    const own = [glow.r, glow.g, glow.b], state = { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, G = U.uG.value;
+    const A = U.uA.value; ['left', 'right', 'matrix'].forEach((k, i) => { const o = pos[k]; A[i].set((i ? .2343 : -.2343) + o[0] / 1000, (-62.5 + o[2] - FLOOR) / 1000, -(.0273 + o[1] / 1000), see(k) ? 1 : 0); });
+    ['capL', 'capR'].forEach((k, i) => { const o = pos[k]; U.uE.value[i].set((i ? .388 : -.388) + o[0] / 1000, (-61 + o[2] - FLOOR) / 1000, -(.0213 + o[1] / 1000), see(k) ? 1 : 0); });
+    // Night mode turns the room down, dims every light on the dash and puts the screen in one color.
+    const nk = Math.max(nightK, ps.night ?? 0), env = (ps.env ?? 1) * (1 - .82 * nk), dim = 1 - .5 * nk; v.nk = nk;
+    ins.intensity = 3.2 * ps.inspect * (1 - nk); gloss.uEnv.value = BRIGHT * env;
+    ins2.intensity = 2 * ps.inspect * (1 - nk);
+    floor.material.uniforms.uBase.value.set(...v.base); floor.material.uniforms.uSpot.value = (v.base[0] > .06 ? .5 : 1) * BRIGHT * env; scene.environmentIntensity = BRIGHT * env; /* turns the studio lights down */ const power = (ps.power ?? 1) * dim; for (const [q, full] of lit) q.emissiveIntensity = full * power; U.uPow.value = power;
+    const own = [glow.r, glow.g, glow.b], state = { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, G = U.uG.value, cue = keyCue(state);
+    for (const k of keys) if (k.label) { // the keys are backlit in the ambient color, and flash when pressed. When one key needs attention, the rest go dark
+      if (!cue) { k.label.color.setRGB(1, 1, 1).lerp(glow, .85 * power); k.label.emissive.copy(glow); k.label.emissiveIntensity = (.8 + k.flash * 1.4) * power; continue; }
+      const on = k.name === cue.name ? cue.v : 0; k.label.color.setRGB(.3, .3, .3).lerp(new THREE.Color(...cue.color), on); k.label.emissive.setRGB(...cue.color); k.label.emissiveIntensity = (on * 2.4 + k.flash * 1.4) * power; }
     const bars = state.alert?.mode === 'fuel' ? clamp(state.alert.laps / 6, 0, 1) * LEDS * 2 : LEDS * 2; // LEDs still lit, counted from the left
-    drain.value = bars >= LEDS * 2 ? 9 : bars <= 0 ? -9 : (bars <= LEDS ? -.3453 : .0933 - LEDS * .018) + bars * .018; v.ambFill = { left: clamp(bars / LEDS, 0, 1), right: clamp(bars / LEDS - 1, 0, 1) };
+    drain.value = bars >= LEDS * 2 ? 9 : bars <= 0 ? -9 : (bars <= LEDS ? -.3603 : .1083 - LEDS * .018) + bars * .018; v.ambFill = { left: clamp(bars / LEDS, 0, 1), right: clamp(bars / LEDS - 1, 0, 1) };
     for (const s of ['left', 'right']) { const c = ambient(s, state, own, amb[s]); v.amb = amb; const cap = v.dash.capColor?.[s]; for (const m of glowMats[s]) m.emissive.setRGB(...(cap && /^Cap_light/.test(m.name) ? cap : c)); G[s === 'left' ? 0 : 1].setRGB(...c); const f = cap || c, n = v.ambFill[s] > (s === 'left' ? 0 : .95) ? 1 : 0; U.uC.value[s === 'left' ? 0 : 1].setRGB(f[0] * n, f[1] * n, f[2] * n); } G[2].copy(G[1]);
-    for (const s of ['left', 'right']) { lights(s, { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, v.dash.led[s]); for (let i = 0; i < LEDS * 3; i++) led[s][i] = v.dash.led[s][i] * power; }
+    for (const s of ['left', 'right']) { lights(s, { drive: v.dash.drive, t: v.dash.t, alert: v.dash.alert, calm: still || v.calm }, v.dash.led[s]); for (let i = 0; i < LEDS * 3; i++) led[s][i] = v.dash.led[s][i] * power * (1 - .3 * nk); }
   }
   function paintScreen(v) { // the screen repaints 30 times a second, or at once when another view needs it
     const d = v.dash, hasScreen = v.mods.left === 'display' || v.mods.right === 'display';
-    if (shown !== d || d.age > .032) { d.age = 0; shown = d; if (hasScreen) { drawScreen(scr, { drive: d.drive, t: d.t, layout: d.layout, driver, accent, alert: d.alert, calm: still || v.calm }); scrTex.needsUpdate = true; } if (parts.matrix.visible) drawMatrix(d.t); }
+    const night = v.nk || 0;
+    if (shown !== d || d.age > .032 || Math.abs(night - shownNight) > .004) { d.age = 0; shown = d; shownNight = night; if (hasScreen) { drawScreen(scr, { drive: d.drive, t: d.t, layout: d.layout, driver, accent, alert: d.alert, calm: still || v.calm, night }); scrTex.needsUpdate = true; } if (parts.matrix.visible) drawMatrix(d.t); }
   }
   function render(v, ps, w, h, out) {
     apply(v, ps); paintScreen(v);
@@ -268,7 +291,7 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
           for (const t of [m.map, m.emissiveMap]) if (t && t !== scrTex && t !== matTex) { shrink(t); t.anisotropy = 16; t.needsUpdate = true; }
         }
       });
-      setupWheelbase(ol); setupLeds(parts.display, 'left'); setupLeds(parts.command, 'right'); setupLeds(parts.matrix, 'right'); for (const [k, s] of [['display', 'left'], ['capL', 'left'], ['command', 'right'], ['matrix', 'right'], ['capR', 'right']]) lightSide(parts[k], s); setupCables();
+      setupWheelbase(ol); setupLeds(parts.display, 'left'); setupLeds(parts.command, 'right'); setupLeds(parts.matrix, 'right'); for (const [k, s] of [['display', 'left'], ['capL', 'left'], ['command', 'right'], ['matrix', 'right'], ['capR', 'right']]) lightSide(parts[k], s); setupCables(); setupConcepts();
       gather(parts.display); gather(parts.command); drawMatrix(0);
       this.glow(accent); this.caps(caps); for (const n of Object.values(parts)) n.visible = true;
       await renderer.compileAsync(scene, camera); if (stopped) return; loaded = true; all(() => {});
@@ -276,6 +299,7 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
     glow(hex) { accent = hex; glow.set(hex); if (hex === '#ffa23a') glow.setRGB(1, .33, .03); if (cables) cables.material.userData.full.copy(glow); all(v => { v.dash.age = 1; }); },
     caps(name) { caps = name; for (const m of keyMats) KEYS[name] ? m.color.set(KEYS[name]) : m.color.copy(m.userData.base); all(() => {}); },
     driver(s) { driver = s; all(v => { v.dash.age = 1; }); },
+    night(on) { nightTo = on ? 1 : 0; if (still) nightK = nightTo; all(() => {}); }, get isNight() { return nightTo === 1; },
     dirty: () => all(() => {}),
     // Gives up on 3D for this visit: no usable graphics, or far too slow even at the lowest resolution.
     lite() { if (stopped) return; stopped = true; loaded = false; for (const v of views) v.el.classList.remove('is-live'); renderer?.dispose(); onlite(); },
@@ -286,6 +310,7 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
       if (loaded) {
         for (const d of new Set(on.map(v => v.dash))) d.step(dt);
         let moved = false; for (const v of on) if (v.step(dt)) v.dirty = true;
+        if (nightK !== nightTo) { nightK = clamp(nightK + Math.sign(nightTo - nightK) * dt * 1.8, 0, 1); if (Math.abs(nightK - nightTo) < .01) nightK = nightTo; moved = true; }
         for (const k of keys) if (k.press || k.flash) { k.press = Math.max(0, k.press - dt * 5); k.flash = Math.max(0, k.flash - dt * 1.6); k.node.position.z = k.z - Math.sin(Math.min(1, k.press) * Math.PI) * .0035; moved = true; }
         for (const k of knobs) if (Math.abs(k.to - k.turn) > .001) { k.turn += (k.to - k.turn) * Math.min(1, dt * 16); k.node.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -k.turn).multiply(k.q); moved = true; }
         if (moved || (!still && ++beat % (gap > 12 ? 2 : 4) === 0)) for (const v of on) v.dirty = true; // at rest the dash redraws 30 times a second
