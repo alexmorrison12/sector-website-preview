@@ -1,5 +1,6 @@
 // The page. One build (build.js) and one 3D product (engine.js) drive every section.
 import { createEngine, Dash, rest, still, DOCK } from './engine.js';
+import { CAP_ON_HOUSING } from './concepts.js';
 import { pose as storyPose, project, frameRect, smooth, ANCHORS, VFOV, ASPECT } from './choreo.js';
 import { onResizeDebounced, smoothstep } from '../util.js';
 import { build, setBuild, onBuild, summary, total, glowName, isDefault, NAMES, CAPS, GLOWS, SCREENS } from './build.js';
@@ -294,16 +295,15 @@ const washes = { left: $('[data-wash="left"]'), right: $('[data-wash="right"]') 
 const rpmUnit = $('.shift__rpm small');
 const PHASE_COLORS = ['#27d17c', '#ffc02e', '#ff3b3b', '#3d7bff'];
 // The section's scroll, in screen heights: the RPM climb, the room going dark, then alerts in the dark, each with its own stretch.
-const TRAVEL = 7, vh = n => n / (TRAVEL * 100); // .shift is 800vh tall in v2.css
+const TRAVEL = 6.45, vh = n => n / (TRAVEL * 100); // .shift is 745vh tall in v2.css
 const DARK = vh(217), WARN = vh(273);
 const GOOD = '#27d17c', BAD = '#ff3b3b';
 const ALERTS = [
   { mode: 'car', from: WARN, color: '#ff8f1f', text: () => 'Car left', unit: () => '' },
   { mode: 'yellow', from: vh(341), color: '#ffd21f', text: () => 'Yellow flag', unit: () => '' },
-  { mode: 'blue', from: vh(409), color: '#3d7bff', text: () => 'Blue flag', unit: () => '' },
-  { mode: 'delta', from: vh(464), text: k => `${deltaAt(k) >= 0 ? '+' : '−'}${Math.abs(deltaAt(k)).toFixed(2)}`, unit: k => (deltaAt(k) >= 0 ? 's gained' : 's lost'), phase: 2 },
-  { mode: 'fuel', from: vh(544), text: k => fuelLaps(k).toFixed(1), unit: () => 'laps of fuel', phase: 3 },
-  { mode: 'night', from: vh(624), color: 'var(--glow)', text: () => 'Night mode', unit: () => '', phase: 4 },
+  { mode: 'delta', from: vh(409), text: k => `${deltaAt(k) >= 0 ? '+' : '−'}${Math.abs(deltaAt(k)).toFixed(2)}`, unit: k => (deltaAt(k) >= 0 ? 's gained' : 's lost'), phase: 2 },
+  { mode: 'fuel', from: vh(489), text: k => fuelLaps(k).toFixed(1), unit: () => 'laps of fuel', phase: 2 },
+  { mode: 'night', from: vh(569), color: 'var(--glow)', text: () => 'Night mode', unit: () => '', phase: 3 },
 ].map((a, i, all) => ({ ...a, span: ((all[i + 1]?.from ?? 1) - a.from) * 0.8 })); // each one plays out over the first four fifths of its stretch, then holds
 const fuelLaps = k => 6 - 5 * Math.min(1, k / 0.6); // under two laps for the second half, so the fuel key has time to flash
 // Time gained on the best lap: up to +0.46 s, then it slips away to -0.38 s.
@@ -367,7 +367,9 @@ const capNotes = $$('[data-cap-callout]');
 let capsP = 0, capPhase = -1;
 const linear = hex => hex === '#ffa23a' ? [1, 0.33, 0.03] : [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 // After the cap is seated the section goes on to the ends still in development: the cap comes off for the fan and the mirror, and returns with a dot matrix.
-const capDown = p => 1 - smooth(0.34, 0.4, p) + smooth(0.5, 0.53, p) - smooth(0.89, 0.92, p), capAway = p => smooth(0.53, 0.6, p) - smooth(0.83, 0.89, p);
+// On the housing the cap arrives along the housing's own line, below its seat, then slides up like it does on a module.
+const capDown = p => 1 - smooth(0.34, 0.4, p) + smooth(0.5, 0.53, p) - smooth(0.63, 0.66, p) + smooth(0.8, 0.82, p) - smooth(0.9, 0.93, p);
+const capAway = p => smooth(0.53, 0.58, p) - smooth(0.59, 0.63, p) + smooth(0.82, 0.855, p) - smooth(0.865, 0.9, p), onHousing = p => p > 0.585 && p < 0.86;
 function capColors(p) { // the cap is only lit while its contacts touch
   const c = linear(build.glow), on = Math.max(0, 1 - capDown(p) * 12); return { left: c.map(v => v * on), right: c };
 }
@@ -377,11 +379,13 @@ const capsAt = at => (W, H) => {
   const seated = { yaw: -0.78, pitch: 0.2, dist: near(440, 400), target: [-345, 10, 5], shift: small ? [0, 0.1] : [0.14, 0.02] };
   const ps = rest({ yaw: 0, pitch: 0, fit: 0.6, inspect: 0.5 })(W, H);
   // The outlines face the driver, so they're seen from the front; the dot matrix is on the cap's outer face, seen from the side.
-  const front = { yaw: 0.14, pitch: 0.16, dist: near(520, 330), target: [-450, -30, 10], shift: small ? [0, 0.12] : [0.14, 0.02] };
+  const front = { yaw: 0.2, pitch: 0.36, dist: near(540, 350), target: [-450, -30, 10], shift: small ? [0, 0.12] : [0.14, 0.02] };
   const side = { yaw: -1.12, pitch: 0.14, dist: near(380, 330), target: [-392, 15, 10], shift: small ? [0, 0.1] : [0.12, 0.02] };
   ps.cam = mixCam(mixCam(mixCam(apart, seated, smooth(0.2, 0.42, p)), front, smooth(0.5, 0.6, p)), side, smooth(0.83, 0.93, p));
-  ps.parts.capL = [-150 * (1 - smooth(0.21, 0.33, p)) - 900 * capAway(p), 0, -DOCK * capDown(p)]; ps.turn = { capL: 2.5 * (1 - smooth(0.07, 0.2, p)) };
-  ps.ghost = { fan: smooth(0.56, 0.61, p) * (1 - smooth(0.66, 0.69, p)), mirror: smooth(0.69, 0.73, p) * (1 - smooth(0.81, 0.84, p)), dots: smooth(0.92, 0.95, p) };
+  const far = 900 * capAway(p), on = CAP_ON_HOUSING;
+  if (onHousing(p)) { ps.parts.capL = [on.move[0] + on.out[0] * far, on.move[1] + on.out[1] * far, -DOCK * capDown(p)]; ps.turn = { capL: on.turn }; }
+  else { ps.parts.capL = [-150 * (1 - smooth(0.21, 0.33, p)) - far, 0, -DOCK * capDown(p)]; ps.turn = { capL: 2.5 * (1 - smooth(0.07, 0.2, p)) }; }
+  ps.ghost = { housing: smooth(0.54, 0.59, p) * (1 - smooth(0.82, 0.86, p)), fan: smooth(0.56, 0.61, p) * (1 - smooth(0.67, 0.7, p)), mirror: smooth(0.7, 0.73, p) * (1 - smooth(0.81, 0.84, p)), dots: smooth(0.93, 0.96, p) };
   return ps;
 };
 const NOTES = { rail: ['left', [-381, 21, 62], [64, -205, 1]], pins: ['capL', [-383, 25, -42], [-64, -112, -1]], ring: ['capL', [-378, 21, 83], [-56, -30, -1]] };

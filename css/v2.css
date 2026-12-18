@@ -8,7 +8,7 @@
 .swatch--caps span { background: var(--c); }
 
 /* ---------- lighting: RPM, then the room goes dark ---------- */
-.shift { height: 800vh; } /* 700vh of scroll: TRAVEL in page.js */
+.shift { height: 745vh; } /* 645vh of scroll: TRAVEL in page.js */
 .shift__readout { transition: opacity 0.5s var(--ease); }
 .shift__readout.is-off { opacity: 0; }
 .wash { position: absolute; top: 0; bottom: 0; width: 70%; opacity: 0; pointer-events: none; }

@@ -12,7 +12,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { VFOV, FLOOR } from './choreo.js';
 import { cssColor } from '../util.js';
 import { Drive, lights, ambient, keyCue, drawScreen, loadLayout, LEDS, SW, SH } from './dash.js';
-import { CONCEPTS, CAP_DOTS } from './concepts.js';
+import { CONCEPTS, CAP_DOTS, HOUSING } from './concepts.js';
 import { strips, floorMaterial, darkGloss } from './light.js';
 
 const SWAP = 468.5; // between the left and right module positions
@@ -140,6 +140,11 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
   function setupConcepts() {
     for (const name in CONCEPTS) { const l = new LineSegments2(new LineSegmentsGeometry().setPositions(CONCEPTS[name].flatMap(p => V(...p).divideScalar(1000).toArray())), new LineMaterial({ color: '#d5d8e2', linewidth: 1.3, dashed: true, dashSize: .0042, gapSize: .0032, transparent: true, depthWrite: false }));
       l.computeLineDistances(); l.renderOrder = 12; l.frustumCulled = false; l.visible = false; scene.add(l); ghosts[name] = l; }
+    { // a dark body inside the housing outline, so its far edges don't show through
+      const { plan, z } = HOUSING, n = plan.length, pos = [...z.flatMap(h => plan.map(([x, y]) => V(x, y, h).divideScalar(1000).toArray())).flat()], idx = [];
+      for (let i = 1; i < n - 1; i++) idx.push(0, i, i + 1, n, n + i + 1, n + i); for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, j, n + j, i, n + j, n + i); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+      const body = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#0c0d10', transparent: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 6 })); body.renderOrder = 11; body.frustumCulled = false; body.visible = false; scene.add(body); ghosts.housing.userData.body = body; }
     const { x, cols, rows, y0, z0, pitch, size } = CAP_DOTS, pos = [], idx = [], h = size / 2;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const y = y0 + c * pitch, z = z0 + r * pitch, b = pos.length / 3; for (const [dy, dz] of [[-h, -h], [h, -h], [h, h], [-h, h]]) pos.push(...V(x, y + dy, z + dz).divideScalar(1000).toArray()); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setIndex(idx);
@@ -176,7 +181,7 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
       const a = ps.turn?.[k] || 0, n = parts[k], c = V(k === 'capL' ? -378.4 : 378.4, 21.25, 0).divideScalar(1000); n.rotation.y = a; if (!a) continue;
       n.position.copy(n.userData.home).sub(c).applyAxisAngle(UP, a).add(c).add(V(...pos[k]).divideScalar(1000)); }
     for (const s of ['left', 'right']) { const n = moduleFor(s, m[s]); n.visible = see(s); if (n.visible) put(n, pos[s]); }
-    for (const k in ghosts) { const a = ps.ghost?.[k] ?? 0, g = ghosts[k]; g.visible = a > .003; g.material.opacity = a * .9; g.position.copy(V(...pos.left).divideScalar(1000)); }
+    for (const k in ghosts) { const a = ps.ghost?.[k] ?? 0, g = ghosts[k]; g.visible = a > .003; g.material.opacity = a * .9; g.position.copy(V(...pos.left).divideScalar(1000)); const b = g.userData.body; if (b) { b.visible = g.visible; b.material.opacity = Math.min(1, a * 1.6) * .94; b.position.copy(g.position); } }
     if (dots) { const a = ps.ghost?.dots ?? 0; dots.visible = a > .003 && see('capL'); if (dots.visible) { dots.position.copy(V(...pos.capL).divideScalar(1000)); drawDots(v.dash.t, a); } }
     if (line) { line.position.copy(V(...pos.wheelbase).divideScalar(1000)); showWheelbase(...ps.wb); cables.visible = !!ps.cables; cables.material.color.copy(cables.material.userData.full).multiplyScalar(ps.wb[0]); }
     const A = U.uA.value; ['left', 'right', 'matrix'].forEach((k, i) => { const o = pos[k]; A[i].set((i ? .2343 : -.2343) + o[0] / 1000, (-62.5 + o[2] - FLOOR) / 1000, -(.0273 + o[1] / 1000), see(k) ? 1 : 0); });
