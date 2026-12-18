@@ -295,15 +295,15 @@ const washes = { left: $('[data-wash="left"]'), right: $('[data-wash="right"]') 
 const rpmUnit = $('.shift__rpm small');
 const PHASE_COLORS = ['#27d17c', '#ffc02e', '#ff3b3b', '#3d7bff'];
 // The section's scroll, in screen heights: the RPM climb, the room going dark, then alerts in the dark, each with its own stretch.
-const TRAVEL = 6.45, vh = n => n / (TRAVEL * 100); // .shift is 745vh tall in v2.css
-const DARK = vh(217), WARN = vh(273);
+const TRAVEL = 5.36, vh = n => n / (TRAVEL * 100); // .shift is 636vh tall in v2.css
+const DARK = vh(108), WARN = vh(164);
 const GOOD = '#27d17c', BAD = '#ff3b3b';
 const ALERTS = [
   { mode: 'car', from: WARN, color: '#ff8f1f', text: () => 'Car left', unit: () => '' },
-  { mode: 'yellow', from: vh(341), color: '#ffd21f', text: () => 'Yellow flag', unit: () => '' },
-  { mode: 'delta', from: vh(409), text: k => `${deltaAt(k) >= 0 ? '+' : '−'}${Math.abs(deltaAt(k)).toFixed(2)}`, unit: k => (deltaAt(k) >= 0 ? 's gained' : 's lost'), phase: 2 },
-  { mode: 'fuel', from: vh(489), text: k => fuelLaps(k).toFixed(1), unit: () => 'laps of fuel', phase: 2 },
-  { mode: 'night', from: vh(569), color: 'var(--glow)', text: () => 'Night mode', unit: () => '', phase: 3 },
+  { mode: 'yellow', from: vh(232), color: '#ffd21f', text: () => 'Yellow flag', unit: () => '' },
+  { mode: 'delta', from: vh(300), text: k => `${deltaAt(k) >= 0 ? '+' : '−'}${Math.abs(deltaAt(k)).toFixed(2)}`, unit: k => (deltaAt(k) >= 0 ? 's gained' : 's lost'), phase: 2 },
+  { mode: 'fuel', from: vh(380), text: k => fuelLaps(k).toFixed(1), unit: () => 'laps of fuel', phase: 2 },
+  { mode: 'night', from: vh(460), color: 'var(--glow)', text: () => 'Night mode', unit: () => '', phase: 3 },
 ].map((a, i, all) => ({ ...a, span: ((all[i + 1]?.from ?? 1) - a.from) * 0.8 })); // each one plays out over the first four fifths of its stretch, then holds
 const fuelLaps = k => 6 - 5 * Math.min(1, k / 0.6); // under two laps for the second half, so the fuel key has time to flash
 // Time gained on the best lap: up to +0.46 s, then it slips away to -0.38 s.
