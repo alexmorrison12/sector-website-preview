@@ -175,6 +175,7 @@ export function createEngine({ model, studio, front, outline, accent = '#ffa23a'
     const pos = { ...ps.parts }; // a module being swapped takes its end cap along
     for (const [side, cap] of [['left', 'capL'], ['right', 'capR']]) { const w = v.swap[side]; if (w?.off && (side === 'left' || !ps.visible.matrix)) for (const k of [side, cap]) pos[k] = pos[k].map((n, i) => n + w.off[i]); }
     const put = (n, o) => n.position.copy(n.userData.home).add(V(o[0] + (n.userData.dx || 0), o[1], o[2]).divideScalar(1000)), see = k => ps.visible[k] !== 0 && ps.visible[k] !== false;
+    parts.display.visible = parts.command.visible = false; // the originals too: a saved build with the sides switched never puts them in a slot
     for (const s of ['left', 'right']) for (const k in slots[s]) slots[s][k].visible = false;
     for (const k of ['housing', 'wheelbase', 'bolts', 'matrix', 'capL', 'capR']) { put(parts[k], pos[k]); parts[k].visible = see(k); }
     for (const k of ['capL', 'capR']) { // an end cap can also turn around its own middle

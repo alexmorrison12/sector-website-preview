@@ -366,7 +366,8 @@ const capLines = $('[data-caps-lines]');
 const capNotes = $$('[data-cap-callout]');
 let capsP = 0, capPhase = -1;
 const linear = hex => hex === '#ffa23a' ? [1, 0.33, 0.03] : [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
-// After the cap is seated the section goes on to the ends still in development: the cap comes off for the fan and the mirror, and returns with a dot matrix.
+// After the cap is seated the section goes on to the ends still in development: the cap comes off for the fan and the mirror.
+// The section's scroll stops at 0.8, on the mirror. Past that the cap returns with a dot matrix, which is not shown for now.
 // On the housing the cap arrives along the housing's own line, below its seat, then slides up like it does on a module.
 const capDown = p => 1 - smooth(0.34, 0.4, p) + smooth(0.5, 0.53, p) - smooth(0.63, 0.66, p) + smooth(0.8, 0.82, p) - smooth(0.9, 0.93, p);
 const capAway = p => smooth(0.53, 0.58, p) - smooth(0.59, 0.63, p) + smooth(0.82, 0.855, p) - smooth(0.865, 0.9, p), onHousing = p => p > 0.585 && p < 0.86;
@@ -404,11 +405,11 @@ function projectIn(cam, pt, rect) { const q = project({ ...cam, shift: [0, 0] },
 const caps = engine.view(capsEl, { pose: capsAt(() => capsP), dash: capsDash, mods: mods(), onscreen: nextScreen, onkey, ondraw: drawNotes });
 function applyCaps(p) {
   capsP = p; capsDash.capColor = capColors(p); caps.dirty = true;
-  const n = p < 0.2 ? 0 : p < 0.5 ? 1 : p < 0.69 ? 2 : p < 0.84 ? 3 : 4;
+  const n = p < 0.2 ? 0 : p < 0.5 ? 1 : p < 0.69 ? 2 : 3;
   if (n !== capPhase) { capPhase = n; capPhases.forEach((el, i) => el.classList.toggle('is-on', i === n)); litePosters(); }
 }
-// The first 250vh of scroll attach the cap (to 0.5), the next 240vh show the three ends in development. .caps is 590vh tall in v2.css.
-const capsAtScroll = s => { const t = s * 490; return t < 250 ? t / 500 : 0.5 + (t - 250) / 480; };
+// The first 250vh of scroll attach the cap (to 0.5), the next 200vh show the two ends in development (to 0.8). .caps is 550vh tall in v2.css.
+const capsAtScroll = s => { const t = s * 450; return t < 250 ? t / 500 : 0.5 + (t - 250) / 200 * 0.3; };
 applyCaps(0);
 ScrollTrigger.create({ trigger: '[data-caps]', start: 'top top', end: 'bottom bottom', scrub: true, onUpdate: s => applyCaps(capsAtScroll(s.progress)) });
 
